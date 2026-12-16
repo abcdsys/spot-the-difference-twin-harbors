@@ -6,7 +6,7 @@ import {
   PICTURE_WIDTH, PICTURE_HEIGHT, skyGradient, blob, cloud, sun, flyingGull,
   standingGull, cat, sailboat, rowboat, lighthouse, house, clockFace,
   signBoard, umbrella, cafeTable, lanternPost, crate, barrel, ropeCoil,
-  flowerBox, chimneySmoke, bunting, person, bicycle, vignette,
+  flowerBox, chimneySmoke, bunting, person, bicycle,
 } from './draw.js';
 
 export const HARBOR_DIFFS = [
@@ -27,6 +27,10 @@ export const HARBOR_DIFFS = [
   { id: 'smokeGone', label: 'Missing chimney smoke', x: 406, y: 148, r: 28 },
   { id: 'rowboatShift', label: 'Rowboat moved', x: 406, y: 338, r: 28 },
   { id: 'hatColour', label: "Fisher's hat colour", x: 262, y: 408, r: 24 },
+  { id: 'skyGullGone', label: 'Missing gull in the sky', x: 424, y: 82, r: 24 },
+  { id: 'lampOut', label: 'Lighthouse lamp out', x: 578, y: 152, r: 24 },
+  { id: 'bikeColour', label: 'Bicycle colour', x: 168, y: 458, r: 26 },
+  { id: 'extraBarrel', label: 'One barrel more', x: 610, y: 438, r: 24 },
 ];
 
 function drawSea(ctx, t) {
@@ -145,7 +149,7 @@ function drawPier(ctx, diffs, t) {
   umbrella(ctx, 120, 392, 46, diffs.has('umbrellaColour') ? '#4ea8de' : '#ef476f', '#fdf6e3');
   cafeTable(ctx, 120, 436);
   cafeTable(ctx, 196, 448);
-  bicycle(ctx, 168, 470, '#e63946');
+  bicycle(ctx, 168, 470, diffs.has('bikeColour') ? '#2a9d8f' : '#e63946');
   person(ctx, 262, 452, 1.15, '#2ec4b6', diffs.has('hatColour') ? '#ffd60a' : '#ef476f');
   ctx.strokeStyle = '#5b4636';
   ctx.lineWidth = 2.4;
@@ -164,6 +168,7 @@ function drawPier(ctx, diffs, t) {
   ropeCoil(ctx, 452, 464);
   barrel(ctx, 548, 452);
   barrel(ctx, 578, 458);
+  if (diffs.has('extraBarrel')) barrel(ctx, 610, 452);
   crate(ctx, 500, 458, 34, '#c98f4e');
   crate(ctx, 536, 458, 30, '#b07d4f');
   crate(ctx, 504, 424, 30, '#d9a05b');
@@ -182,9 +187,9 @@ export function drawHarbor(ctx, diffs, t) {
   cloud(ctx, 566, 34, 0.6, 'rgba(255,255,255,0.85)');
   flyingGull(ctx, 262, 92, 13, Math.sin(t * 2.2) * 2);
   flyingGull(ctx, 302, 112, 10, Math.sin(t * 2.2 + 1.4) * 2);
-  flyingGull(ctx, 424, 82, 12, Math.sin(t * 2.2 + 2.6) * 2);
+  if (!diffs.has('skyGullGone')) flyingGull(ctx, 424, 82, 12, Math.sin(t * 2.2 + 2.6) * 2);
   drawCliff(ctx);
-  lighthouse(ctx, 578, 268, 118, diffs.has('lighthouseStripes') ? 2 : 3, true);
+  lighthouse(ctx, 578, 268, 118, diffs.has('lighthouseStripes') ? 2 : 3, !diffs.has('lampOut'));
   drawSea(ctx, t);
   sailboat(ctx, 196, 308, 1.05, diffs.has('sailColour') ? '#2ec4b6' : '#ffffff', '#c75146', true);
   sailboat(ctx, 452, 294, 0.8, '#ffe8b3', '#33566b', !diffs.has('boatFlag'));
@@ -192,7 +197,6 @@ export function drawHarbor(ctx, diffs, t) {
   rowboat(ctx, diffs.has('rowboatShift') ? 420 : 394, 340, 0.9, '#e76f51');
   drawShore(ctx, diffs, t);
   drawPier(ctx, diffs, t);
-  vignette(ctx, 0.13);
 }
 
 export const HARBOR_SCENE = {

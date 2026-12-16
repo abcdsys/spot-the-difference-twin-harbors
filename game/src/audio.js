@@ -1,130 +1,74 @@
-// Twin Harbors sound kit.
-//
-// Every effect is synthesized with oscillators — no audio files ship with
-// the game. The AudioContext is created lazily on the first sound request
-// (which always follows a user gesture: a click, a tap, a key press), and
-// resumed whenever the browser has parked it in the suspended state.
-// All entry points swallow their own errors: a silent game is fine, a
-// crashed game is not.
-
-const STORAGE_KEY = 'twin-harbors-muted';
-const MASTER_LEVEL = 0.42;
+// Tiny WebAudio synth for Twin Harbors: no audio files, every sound is a
+// few oscillators. The context starts on the first user gesture.
 
 let context = null;
-let masterGain = null;
-let muted = readStoredMute();
+let muted = false;
 
-function readStoredMute() {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === '1';
-  } catch {
-    return false;
+/** Create (once) and resume the shared audio context. */
+function audioContext() {
+  if (context === null) {
+    const Factory = window.AudioContext || window.webkitAudioContext;
+    if (!Factory) return null;
+    context = new Factory();
   }
+  if (context.state === 'suspended') context.resume();
+  return context;
 }
 
-function storeMute() {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, muted ? '1' : '0');
-  } catch {
-    // Private mode and friends: the in-memory flag still applies.
-  }
-}
-
-/** Build (or revive) the shared context; returns null when audio is unavailable. */
-function ensureContext() {
-  try {
-    if (context === null) {
-      const Constructor = window.AudioContext || window.webkitAudioContext;
-      if (!Constructor) return null;
-      context = new Constructor();
-      masterGain = context.createGain();
-      masterGain.gain.value = muted ? 0 : MASTER_LEVEL;
-      masterGain.connect(context.destination);
-    }
-    if (context.state === 'suspended') {
-      void context.resume();
-    }
-    return context;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * One enveloped oscillator blip.
- * freq glides to freqEnd (defaults to freq); delay is seconds from now.
- */
-function blip({ freq, freqEnd = freq, type = 'sine', delay = 0, dur = 0.15, vol = 0.5 }) {
-  const ctx = ensureContext();
+/** One enveloped tone. */
+function tone(frequency, start, length, type, volume) {
+  const ctx = audioContext();
   if (ctx === null || muted) return;
-  const start = ctx.currentTime + delay;
-  const osc = ctx.createOscillator();
+  const oscillator = ctx.createOscillator();
   const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, start);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), start + dur);
-  gain.gain.setValueAtTime(0, start);
-  gain.gain.linearRampToValueAtTime(vol, start + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-  osc.connect(gain);
-  gain.connect(masterGain);
-  osc.start(start);
-  osc.stop(start + dur + 0.05);
+  oscillator.type = type;
+  oscillator.frequency.value = frequency;
+  const at = ctx.currentTime + start;
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(volume, at + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  oscillator.connect(gain).connect(ctx.destination);
+  oscillator.start(at);
+  oscillator.stop(at + length + 0.05);
 }
 
-/** A find: two rising notes, pitched up a step for each link in the combo. */
-export function playFound(combo = 1) {
-  const steps = Math.min(Math.max(combo, 1), 9) - 1;
-  const base = 523.25 * Math.pow(2, steps / 12); // C5, climbing by semitones
-  blip({ freq: base, type: 'triangle', dur: 0.14, vol: 0.55 });
-  blip({ freq: base * 1.335, type: 'triangle', delay: 0.07, dur: 0.2, vol: 0.5 });
+/** A bright two-note chime when a difference is found. */
+export function playFound() {
+  tone(880, 0, 0.22, 'sine', 0.16);
+  tone(1318, 0.07, 0.3, 'sine', 0.14);
 }
 
-/** A miss: one low, slightly sagging thud. */
+/** A soft low thud for a miss. */
 export function playMiss() {
-  blip({ freq: 175, freqEnd: 105, type: 'sine', dur: 0.18, vol: 0.45 });
+  tone(160, 0, 0.16, 'triangle', 0.12);
 }
 
-/** A hint: a soft, high ping that glides upward. */
+/** A gentle sparkle when a hint glows. */
 export function playHint() {
-  blip({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.28, vol: 0.3 });
+  tone(1046, 0, 0.18, 'sine', 0.1);
+  tone(1568, 0.06, 0.24, 'sine', 0.08);
 }
 
-/** Victory: a short C-major arpeggio with a sparkle on top. */
+/** A short rising arpeggio for the win. */
 export function playWin() {
-  const notes = [523.25, 659.25, 783.99, 1046.5];
-  notes.forEach((freq, i) => {
-    blip({ freq, type: 'triangle', delay: i * 0.09, dur: 0.32, vol: 0.5 });
+  [523, 659, 784, 1046].forEach((frequency, index) => {
+    tone(frequency, index * 0.09, 0.34, 'sine', 0.14);
   });
-  blip({ freq: 1567.98, type: 'sine', delay: 0.38, dur: 0.4, vol: 0.22 });
+  tone(1318, 0.4, 0.5, 'sine', 0.12);
 }
 
-/** UI click: barely-there tick. */
+/** A plain interface click. */
 export function playClick() {
-  blip({ freq: 740, type: 'triangle', dur: 0.045, vol: 0.18 });
+  tone(660, 0, 0.07, 'sine', 0.07);
 }
 
-/** Pause toggle: falling pair when pausing, rising pair when resuming. */
-export function playPause(nowPaused) {
-  if (nowPaused) {
-    blip({ freq: 494, type: 'sine', dur: 0.12, vol: 0.3 });
-    blip({ freq: 370, type: 'sine', delay: 0.1, dur: 0.16, vol: 0.3 });
-  } else {
-    blip({ freq: 370, type: 'sine', dur: 0.12, vol: 0.3 });
-    blip({ freq: 494, type: 'sine', delay: 0.1, dur: 0.16, vol: 0.3 });
-  }
-}
-
-/** Flip the mute switch; returns the new muted state for button labels. */
+/** Mute or unmute every sound; returns the new muted state. */
 export function toggleMuted() {
   muted = !muted;
-  storeMute();
-  if (masterGain !== null && context !== null) {
-    masterGain.gain.setValueAtTime(muted ? 0 : MASTER_LEVEL, context.currentTime);
-  }
   return muted;
 }
 
+/** Whether sound is currently muted. */
 export function isMuted() {
   return muted;
 }

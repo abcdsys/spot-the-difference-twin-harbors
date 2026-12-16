@@ -19,6 +19,7 @@
     <div class="scene-tabs" role="tablist" aria-label="Scene">
       <button class="scene-tab is-active" data-scene="harbor" role="tab">Harbor Morning</button>
       <button class="scene-tab" data-scene="market" role="tab">Night Market</button>
+      <button class="scene-tab" data-scene="lake" role="tab">Lakeside Picnic</button>
     </div>
     <div class="top-stats">
       <div class="pill"><span class="pill-label">Time</span><strong id="timer">0:00</strong></div>
@@ -50,7 +51,6 @@
     </div>
     <div class="control-group">
       <button class="btn btn-hint" id="hintBtn">Hint <span class="btn-count" id="hintCount">3</span></button>
-      <button class="btn" id="pauseBtn">Pause</button>
       <button class="btn" id="restartBtn">New round</button>
       <button class="btn btn-quiet" id="soundBtn" aria-label="Toggle sound">Sound on</button>
     </div>
@@ -58,6 +58,7 @@
       <button data-difficulty="easy">Easy · 5</button>
       <button data-difficulty="normal" class="is-active">Normal · 8</button>
       <button data-difficulty="hard">Hard · 11</button>
+      <button data-difficulty="expert">Expert · 14</button>
     </div>
     <p class="keys">Click either picture · Arrow keys + Enter also play · H hint · R new round</p>
   </footer>
@@ -66,19 +67,18 @@
     <div class="panel">
       <p class="panel-eyebrow">A spot-the-difference game</p>
       <h2>Twin Harbors</h2>
-      <p class="panel-text">Two pictures, a handful of quiet changes. Click every spot where the
-      right-hand picture differs from the left — a recoloured sail, a missing cat, a clock
-      telling a different time. Find them all to win.</p>
+      <p class="panel-text">Three hand-drawn scenes, a handful of quiet changes in each. Click every
+      spot where the right-hand picture differs from the left — a recoloured sail, a missing cat,
+      a duck that is no longer there. Find them all to win.</p>
       <div class="how">
         <div><strong>Click</strong><span>either picture to guess</span></div>
         <div><strong>Hint</strong><span>glows around one hiding spot</span></div>
-        <div><strong>Score</strong><span>faster and cleaner scores more</span></div>
+        <div><strong>Streak</strong><span>chain quick finds for combo points</span></div>
       </div>
       <div class="panel-actions">
         <button class="btn btn-primary" id="startBtn">Start hunting</button>
       </div>
-      <p class="panel-record" id="recordLine"></p>
-      <p class="panel-note">Keyboard: arrow keys move the ring, Enter guesses, H hints, P pauses, R restarts. Finds in a row earn combo points.</p>
+      <p class="panel-note">Keyboard: arrow keys move the ring, Enter guesses, H hints, R restarts.</p>
     </div>
   </div>
 
@@ -88,7 +88,6 @@
       <h2 id="winTitle">Harbor cleared!</h2>
       <div class="stars" id="winStars" aria-label="Star rating">★★★</div>
       <dl class="win-stats" id="winStats"></dl>
-      <p class="panel-record" id="winRecord"></p>
       <div class="panel-actions">
         <button class="btn btn-primary" id="againBtn">Play again</button>
         <button class="btn" id="nextSceneBtn">Next scene</button>

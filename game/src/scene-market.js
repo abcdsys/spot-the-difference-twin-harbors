@@ -5,7 +5,7 @@
 import {
   PICTURE_WIDTH, PICTURE_HEIGHT, skyGradient, blob, moon, star, cat,
   signBoard, crate, paperLantern, stringLights, fruitPile, steam, bunting,
-  person, vignette,
+  person,
 } from './draw.js';
 
 export const MARKET_DIFFS = [
@@ -21,6 +21,10 @@ export const MARKET_DIFFS = [
   { id: 'steamGone', label: 'Missing steam', x: 310, y: 314, r: 28 },
   { id: 'stoolColour', label: 'Stool colour', x: 360, y: 418, r: 24 },
   { id: 'marketCatGone', label: 'Missing market cat', x: 500, y: 358, r: 28 },
+  { id: 'windowDarkM', label: 'Dark rooftop window', x: 266, y: 214, r: 20 },
+  { id: 'fruitColour', label: 'Fruit colour', x: 152, y: 338, r: 26 },
+  { id: 'lanternGlow', label: 'Stall lantern colour', x: 503, y: 306, r: 24 },
+  { id: 'personHat', label: "Shopper's hat colour", x: 206, y: 404, r: 22 },
 ];
 
 /** One market stall: two posts, a scalloped canopy and a counter. */
@@ -101,6 +105,10 @@ export function drawMarket(ctx, diffs, t) {
   if (!diffs.has('starGone')) star(ctx, 84, 58, 9, '#fff3b0');
   moon(ctx, 556, 72, 24, diffs.has('moonPhase') ? 0.35 : 1);
   drawRooftops(ctx);
+  if (diffs.has('windowDarkM')) {
+    ctx.fillStyle = '#0d1226';
+    ctx.fillRect(262, 208, 9, 12);
+  }
   stringLights(ctx, 20, 96, 320, 84, diffs.has('stringLightOut') ? 5 : -1);
   stringLights(ctx, 320, 84, 620, 100, -1);
   bunting(ctx, 350, 120, 610, 132, ['#ffd60a', '#ef476f', '#2ec4b6', '#ff8c69'], diffs.has('bannerGap') ? 5 : -1);
@@ -129,7 +137,7 @@ export function drawMarket(ctx, diffs, t) {
   stall(ctx, 56, 386, 138, diffs.has('canopyColour') ? '#c44bd8' : '#2ec4b6', '#4a3428');
   signBoard(ctx, 125, 206, 84, 22, 'FRUIT', '#7a2e2e', '#ffe8b3');
   fruitPile(ctx, 100, 352, '#ff9e45', diffs.has('fruitCount') ? 5 : 6);
-  fruitPile(ctx, 152, 352, '#e63946', 5);
+  fruitPile(ctx, 152, 352, diffs.has('fruitColour') ? '#ffd60a' : '#e63946', 5);
   crate(ctx, 70, 420, 28, '#8a5a3b');
   stall(ctx, 232, 386, 156, '#e76f51', '#503628');
   signBoard(ctx, 310, 196, 100, 26, diffs.has('signText') ? 'SWEETS' : 'GRILL', '#264653', '#ffd97a');
@@ -153,15 +161,14 @@ export function drawMarket(ctx, diffs, t) {
   stall(ctx, 428, 386, 150, '#ffd60a', '#46301f');
   signBoard(ctx, 503, 224, 96, 22, 'LANTERNS', '#5b2a6e', '#ffe8b3');
   paperLantern(ctx, 462, 300, 13, '#e63946', true);
-  paperLantern(ctx, 503, 306, 13, '#ff9e45', true);
+  paperLantern(ctx, 503, 306, 13, diffs.has('lanternGlow') ? '#b388ff' : '#ff9e45', true);
   paperLantern(ctx, 544, 300, 13, '#ffd60a', true);
   crate(ctx, 482, 410, 36, '#8a5a3b');
   if (!diffs.has('marketCatGone')) cat(ctx, 500, 366, '#3c3c46', '#ffd60a');
-  person(ctx, 206, 444, 1.1, '#ffd60a', '#e63946');
+  person(ctx, 206, 444, 1.1, '#ffd60a', diffs.has('personHat') ? '#2ec4b6' : '#e63946');
   person(ctx, 414, 448, 1.05, '#4ea8de', null);
   blob(ctx, 206, 452, 20, 5, 'rgba(0,0,0,0.25)');
   blob(ctx, 414, 456, 20, 5, 'rgba(0,0,0,0.25)');
-  vignette(ctx, 0.2);
 }
 
 export const MARKET_SCENE = {
