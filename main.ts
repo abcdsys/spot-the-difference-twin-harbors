@@ -1,40 +1,33 @@
-// Twin Harbors hand-in program (Node 22, standard library only).
-// The game itself is the static site under game/; this program copies game/
-// and screenshots/ into the output directory and writes dossier.json with
-// the vendored make.fun library, which is the summary the judge reads.
-// Locally: mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Twin Harbors dossier builder: writes dossier.json for the make.fun scorer.
+// Run with: node main.ts   (output dir from MAKEFUN_OUTPUT_DIR, else ./output)
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildDossier, DossierError } from './vendor/makefun-game.ts';
-import type { DossierCaps } from './vendor/makefun-game.ts';
+import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const root = dirname(fileURLToPath(import.meta.url));
+const outDir = process.env.MAKEFUN_OUTPUT_DIR || join(root, 'output');
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+// The screenshot manifest names the renders the dossier must carry; fail
+// loudly here rather than handing the scorer a short set.
+const shotsPath = join(root, 'shots.json');
+const shots = JSON.parse(readFileSync(shotsPath, 'utf8')) as {
+  screenshots: { file: string; caption: string }[];
+};
+for (const shot of shots.screenshots) {
+  const file = join(root, 'screenshots', shot.file);
+  if (!existsSync(file)) throw new Error(`missing screenshot: screenshots/${shot.file}`);
 }
 
-// The bounty's gate caps: a 160 KiB dossier text, at most 4 screenshots of
-// 256 KiB each, and game/ inside the platform's file and byte limits.
-const caps: DossierCaps = {
+const dossier = buildDossier(root, {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
   game_max_bytes: 50331648,
-  game_path_max_bytes: 1000,
-};
+});
 
-try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-  console.log('dossier.json written');
-} catch (err) {
-  if (!(err instanceof DossierError)) throw err;
-  console.error(`main.ts: no dossier.json written: ${err.message}`);
-  process.exitCode = 1;
-}
+mkdirSync(outDir, { recursive: true });
+const outFile = join(outDir, 'dossier.json');
+writeFileSync(outFile, dossier);
+console.log(`Twin Harbors: wrote ${outFile} (${dossier.length} bytes, ${shots.screenshots.length} screenshots)`);

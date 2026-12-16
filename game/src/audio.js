@@ -1,74 +1,86 @@
-// Tiny WebAudio synth for Twin Harbors: no audio files, every sound is a
-// few oscillators. The context starts on the first user gesture.
+// Twin Harbors sound effects: tiny WebAudio beeps, no audio assets.
+// The mute choice persists in localStorage under a namespaced key.
 
-let context = null;
+const MUTE_KEY = 'twin-harbors-muted';
+
+let audioCtx = null;
 let muted = false;
 
-/** Create (once) and resume the shared audio context. */
-function audioContext() {
-  if (context === null) {
-    const Factory = window.AudioContext || window.webkitAudioContext;
-    if (!Factory) return null;
-    context = new Factory();
-  }
-  if (context.state === 'suspended') context.resume();
-  return context;
+try {
+  muted = typeof localStorage !== 'undefined' && localStorage.getItem(MUTE_KEY) === '1';
+} catch {
+  muted = false;
 }
 
-/** One enveloped tone. */
-function tone(frequency, start, length, type, volume) {
-  const ctx = audioContext();
-  if (ctx === null || muted) return;
-  const oscillator = ctx.createOscillator();
-  const gain = ctx.createGain();
-  oscillator.type = type;
-  oscillator.frequency.value = frequency;
-  const at = ctx.currentTime + start;
-  gain.gain.setValueAtTime(0, at);
-  gain.gain.linearRampToValueAtTime(volume, at + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-  oscillator.connect(gain).connect(ctx.destination);
-  oscillator.start(at);
-  oscillator.stop(at + length + 0.05);
-}
-
-/** A bright two-note chime when a difference is found. */
-export function playFound() {
-  tone(880, 0, 0.22, 'sine', 0.16);
-  tone(1318, 0.07, 0.3, 'sine', 0.14);
-}
-
-/** A soft low thud for a miss. */
-export function playMiss() {
-  tone(160, 0, 0.16, 'triangle', 0.12);
-}
-
-/** A gentle sparkle when a hint glows. */
-export function playHint() {
-  tone(1046, 0, 0.18, 'sine', 0.1);
-  tone(1568, 0.06, 0.24, 'sine', 0.08);
-}
-
-/** A short rising arpeggio for the win. */
-export function playWin() {
-  [523, 659, 784, 1046].forEach((frequency, index) => {
-    tone(frequency, index * 0.09, 0.34, 'sine', 0.14);
-  });
-  tone(1318, 0.4, 0.5, 'sine', 0.12);
-}
-
-/** A plain interface click. */
-export function playClick() {
-  tone(660, 0, 0.07, 'sine', 0.07);
-}
-
-/** Mute or unmute every sound; returns the new muted state. */
-export function toggleMuted() {
-  muted = !muted;
-  return muted;
-}
-
-/** Whether sound is currently muted. */
 export function isMuted() {
   return muted;
+}
+
+export function setMuted(value) {
+  muted = Boolean(value);
+  try {
+    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+  } catch {
+    // Storage may be unavailable (private mode); the toggle still works.
+  }
+  return muted;
+}
+
+function context() {
+  if (typeof window === 'undefined') return null;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!audioCtx) audioCtx = new AC();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+// One oscillator note with a short decay envelope.
+function tone(freq, startAt, duration, type, gainPeak) {
+  const ctx = context();
+  if (!ctx) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq, startAt);
+  gain.gain.setValueAtTime(0.0001, startAt);
+  gain.gain.exponentialRampToValueAtTime(gainPeak || 0.16, startAt + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(startAt);
+  osc.stop(startAt + duration + 0.05);
+}
+
+function now() {
+  const ctx = context();
+  return ctx ? ctx.currentTime : 0;
+}
+
+export function playFind() {
+  if (muted) return;
+  const t = now();
+  tone(880, t, 0.12, 'sine', 0.16);
+  tone(1318, t + 0.07, 0.16, 'sine', 0.14);
+}
+
+export function playMiss() {
+  if (muted) return;
+  const t = now();
+  tone(196, t, 0.18, 'triangle', 0.18);
+  tone(147, t + 0.08, 0.2, 'triangle', 0.14);
+}
+
+export function playHint() {
+  if (muted) return;
+  const t = now();
+  tone(659, t, 0.1, 'sine', 0.12);
+  tone(988, t + 0.09, 0.14, 'sine', 0.12);
+}
+
+export function playWin() {
+  if (muted) return;
+  const t = now();
+  const notes = [523, 659, 784, 1046, 1318];
+  notes.forEach((freq, i) => tone(freq, t + i * 0.11, 0.22, 'sine', 0.15));
 }

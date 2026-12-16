@@ -1,101 +1,68 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Twin Harbors — Spot the Difference</title>
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="app" id="app">
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">◉</span>
-      <div>
-        <h1>Twin Harbors</h1>
-        <p>Spot the Difference</p>
-      </div>
-    </div>
-    <div class="scene-tabs" role="tablist" aria-label="Scene">
-      <button class="scene-tab is-active" data-scene="harbor" role="tab">Harbor Morning</button>
-      <button class="scene-tab" data-scene="market" role="tab">Night Market</button>
-      <button class="scene-tab" data-scene="lake" role="tab">Lakeside Picnic</button>
-    </div>
-    <div class="top-stats">
-      <div class="pill"><span class="pill-label">Time</span><strong id="timer">0:00</strong></div>
-      <div class="pill"><span class="pill-label">Score</span><strong id="score">0</strong></div>
-    </div>
-  </header>
+<header class="topbar">
+  <h1>Twin Harbors</h1>
+  <p class="tagline">Spot the difference across three harbors, markets and lakesides.</p>
+</header>
 
-  <main class="stage">
-    <figure class="frame">
-      <figcaption><span class="frame-tag tag-original">Original</span><span class="frame-name" id="sceneNameLeft">Harbor Morning</span></figcaption>
-      <canvas id="pictureLeft" width="1280" height="960" aria-label="Original picture. Click a spot that differs from the other picture."></canvas>
-    </figure>
-    <figure class="frame">
-      <figcaption><span class="frame-tag tag-changed">Changed</span><span class="frame-name">Find every difference</span></figcaption>
-      <canvas id="pictureRight" width="1280" height="960" aria-label="Changed picture. Click a spot that differs from the original."></canvas>
-    </figure>
-  </main>
+<section class="controls" aria-label="Game controls">
+  <label>
+    Scene
+    <select id="scene-select"></select>
+  </label>
+  <label>
+    Difficulty
+    <select id="difficulty-select"></select>
+  </label>
+  <button id="new-game" type="button">New game</button>
+  <button id="hint-btn" type="button">Hint</button>
+  <button id="mute-btn" type="button" aria-pressed="false">Sound: on</button>
+</section>
 
-  <section class="found-row" aria-label="Differences found">
-    <span class="found-label">Found</span>
-    <div class="chips" id="chips"><span class="chip chip-empty">Nothing yet — click a difference in either picture</span></div>
-  </section>
+<section class="hud" aria-label="Score">
+  <div class="hud-item"><span>Score</span><strong id="hud-score">0</strong></div>
+  <div class="hud-item"><span>Time</span><strong id="hud-time">0:00</strong></div>
+  <div class="hud-item"><span>Streak</span><strong id="hud-streak">—</strong></div>
+  <div class="hud-item"><span>Found</span><strong id="hud-found">0/0</strong></div>
+  <div class="hud-item"><span>Hints</span><strong id="hud-hints">0</strong></div>
+</section>
 
-  <footer class="controls">
-    <div class="counter">
-      <strong id="remaining">8</strong>
-      <span>to find</span>
-      <div class="dots" id="dots" aria-hidden="true"></div>
-    </div>
-    <div class="control-group">
-      <button class="btn btn-hint" id="hintBtn">Hint <span class="btn-count" id="hintCount">3</span></button>
-      <button class="btn" id="restartBtn">New round</button>
-      <button class="btn btn-quiet" id="soundBtn" aria-label="Toggle sound">Sound on</button>
-    </div>
-    <div class="difficulty" role="group" aria-label="Difficulty">
-      <button data-difficulty="easy">Easy · 5</button>
-      <button data-difficulty="normal" class="is-active">Normal · 8</button>
-      <button data-difficulty="hard">Hard · 11</button>
-      <button data-difficulty="expert">Expert · 14</button>
-    </div>
-    <p class="keys">Click either picture · Arrow keys + Enter also play · H hint · R new round</p>
-  </footer>
+<p id="message" class="message" role="status">Loading…</p>
 
-  <div class="overlay" id="startOverlay">
-    <div class="panel">
-      <p class="panel-eyebrow">A spot-the-difference game</p>
-      <h2>Twin Harbors</h2>
-      <p class="panel-text">Three hand-drawn scenes, a handful of quiet changes in each. Click every
-      spot where the right-hand picture differs from the left — a recoloured sail, a missing cat,
-      a duck that is no longer there. Find them all to win.</p>
-      <div class="how">
-        <div><strong>Click</strong><span>either picture to guess</span></div>
-        <div><strong>Hint</strong><span>glows around one hiding spot</span></div>
-        <div><strong>Streak</strong><span>chain quick finds for combo points</span></div>
-      </div>
-      <div class="panel-actions">
-        <button class="btn btn-primary" id="startBtn">Start hunting</button>
-      </div>
-      <p class="panel-note">Keyboard: arrow keys move the ring, Enter guesses, H hints, R restarts.</p>
-    </div>
-  </div>
+<main class="boards">
+  <figure class="board">
+    <canvas id="canvas-left" width="960" height="600"></canvas>
+    <figcaption>Original</figcaption>
+  </figure>
+  <figure class="board">
+    <canvas id="canvas-right" width="960" height="600"></canvas>
+    <figcaption>Altered</figcaption>
+  </figure>
+</main>
 
-  <div class="overlay overlay-hidden" id="winOverlay">
-    <div class="panel panel-win">
-      <p class="panel-eyebrow">Every difference found</p>
-      <h2 id="winTitle">Harbor cleared!</h2>
-      <div class="stars" id="winStars" aria-label="Star rating">★★★</div>
-      <dl class="win-stats" id="winStats"></dl>
-      <div class="panel-actions">
-        <button class="btn btn-primary" id="againBtn">Play again</button>
-        <button class="btn" id="nextSceneBtn">Next scene</button>
-      </div>
-    </div>
+<div id="win-overlay" class="overlay" hidden>
+  <div class="overlay-card">
+    <h2>Round complete!</h2>
+    <div id="win-stats" class="win-stats"></div>
+    <button id="play-again" type="button">Play again</button>
   </div>
 </div>
-<p class="sr-only" id="status" role="status" aria-live="polite"></p>
-<script type="module" src="./src/main.js"></script>
+
+<footer class="howto">
+  <h2>How to play</h2>
+  <p>Compare the two pictures and click a spot that differs — on either picture.
+  Each find scores 100 points. Finds chained within 6 seconds build a streak
+  bonus (+20, +40, … up to +100). A miss costs 25 points and breaks the streak.
+  Hints circle one remaining difference. Find them all to finish the round.</p>
+</footer>
+
+<script type="module" src="src/main.js"></script>
 </body>
 </html>

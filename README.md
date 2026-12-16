@@ -1,44 +1,50 @@
 # Twin Harbors — Spot the Difference
 
-[![make.fun bounty](https://make.fun/badge/best-spot-the-difference-game-20261216-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400)
-[![rank](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/abcdsys/spot-the-difference-twin-harbors/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400)
-[![reward](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/abcdsys/spot-the-difference-twin-harbors/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400)
+A canvas spot-the-difference game with three hand-drawn scenes, streak
+scoring and an Expert difficulty. Built for the make.fun competition
+[best-spot-the-difference-game-20261216-0400](https://make.fun/c/best-spot-the-difference-game-20261216-0400).
 
-An entry for the [make.fun "Make the best spot the difference game" bounty](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400).
+![Competition](https://make.fun/badges/best-spot-the-difference-game-20261216-0400/competition.svg)
+![Entry](https://make.fun/badges/best-spot-the-difference-game-20261216-0400/entry.svg)
 
-Three hand-drawn canvas scenes — a golden-hour fishing harbour, a lantern-lit
-night market and a dawn lakeside picnic under snowy peaks — each hiding a
-seeded set of quiet changes: a recoloured sail, a clock telling a different
-time, a duck that is no longer there. Click every spot where the right-hand
-picture differs from the left. Found differences are ringed and numbered on
-both pictures, the counter tracks what is left, hints glow around one hiding
-spot, quick chained finds build a scoring streak, and a clean, fast sweep
-earns three stars. Four difficulties run from a gentle 5-difference stroll to
-an Expert hunt for 14.
+## How to play
 
-## Play
+Two pictures sit side by side: the original and an altered copy. Click a spot
+that differs — on either picture — to claim it. Found differences are circled
+in green on both panels. Find every difference dealt into the round to win.
 
-Open `game/index.html` in a desktop browser, or serve it locally:
+- **Scenes** — Harbor at Dawn (21 differences), Night Market (16) and
+  Lakeside Picnic (18): 55 differences in total, all drawn procedurally with
+  canvas primitives, no image assets.
+- **Difficulties** — Easy deals 5 differences with 3 hints and generous hit
+  circles; Normal 8 with 2 hints; Hard 11 with 1 hint; Expert 14 with 1 hint
+  and tighter hit circles.
+- **Scoring** — 100 points per find. Finds chained within 6 seconds build a
+  streak bonus (+20, +40, +60 … capped at +100). A miss costs 25 points and
+  breaks the streak. The win screen reports score, time, best streak and
+  accuracy.
+- **Hints** — the Hint button rings one remaining difference for a few
+  seconds. Sound effects are WebAudio beeps with a persistent mute toggle.
+
+## Run locally
 
 ```sh
-node serve.ts   # http://localhost:8080
+node serve.ts          # serves game/ at http://localhost:4173/
+node main.ts           # builds the make.fun dossier into $MAKEFUN_OUTPUT_DIR
 ```
 
-Mouse: click either picture to guess. Keyboard: arrow keys move the ring,
-Enter guesses, Tab switches picture, H hints, R starts a new round.
+No dependencies and no build step: the game is plain ES modules loaded by
+`game/index.html`, and the dossier builder runs on Node 22+.
 
 ## Layout
 
-- `game/` — the static game (no build step, no network): `index.html`,
-  `style.css`, and ES modules under `game/src/` (drawing primitives, three
-  scenes, round rules with streak scoring, WebAudio synth, screenshot
-  staging).
-- `main.ts` — the hand-in program: copies `game/` and `screenshots/` to the
-  output directory and writes `dossier.json` with `vendor/makefun-game.ts`.
-- `screenshots/` — four real renders of the game (the lakeside picnic
-  mid-hunt, the harbour with a hint glowing, the night market, and the win
-  screen with its best-streak stat).
-
-## License
-
-MIT — see `LICENSE`.
+- `game/index.html`, `game/style.css` — page and styling
+- `game/src/main.js` — page wiring, render loop, HUD
+- `game/src/game.js` — pure round engine (dealing, scoring, streaks, hints)
+- `game/src/scene-harbor.js`, `scene-market.js`, `scene-lake.js` — scenes and
+  their difference pools
+- `game/src/draw.js` — shared canvas primitives
+- `game/src/audio.js` — WebAudio sound effects
+- `game/src/shots.js` — deterministic screenshot staging (`?shot=lake|play|market|end`)
+- `main.ts` — dossier builder using `vendor/makefun-game.ts`
+- `serve.ts` — tiny static server for local play

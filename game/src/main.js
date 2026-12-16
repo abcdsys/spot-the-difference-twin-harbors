@@ -1,419 +1,255 @@
-// Twin Harbors boot and play: renders both pictures every frame, turns
-// clicks and key presses into guesses, and keeps the HUD honest.
+// Twin Harbors page wiring: canvases, HUD, clicks and the render loop.
 
-import { HARBOR_SCENE } from './scene-harbor.js';
-import { MARKET_SCENE } from './scene-market.js';
-import { LAKE_SCENE } from './scene-lake.js';
+import { scene as harbor } from './scene-harbor.js';
+import { scene as market } from './scene-market.js';
+import { scene as lake } from './scene-lake.js';
 import {
-  DIFFICULTIES, createRound, guessAt, useHint, remainingCount,
-  starRating, formatTime,
+  DIFFICULTIES, WORLD, createGame, elapsedMs, formatTime, guess,
+  isFinished, summary, useHint,
 } from './game.js';
-import { playFound, playMiss, playHint, playWin, playClick, toggleMuted, isMuted } from './audio.js';
-import { stageShot } from './shots.js';
+import { isMuted, playFind, playHint, playMiss, playWin, setMuted } from './audio.js';
+import { shotName, stageShot } from './shots.js';
 
-const SCENES = { harbor: HARBOR_SCENE, market: MARKET_SCENE, lake: LAKE_SCENE };
-const SCENE_ORDER = ['harbor', 'market', 'lake'];
-const WIN_TITLES = { harbor: 'Harbor cleared!', market: 'Market mastered!', lake: 'Lakeside found!' };
-const EMPTY_SET = new Set();
-const CONFETTI_COLOURS = ['#ef476f', '#ffd60a', '#2ec4b6', '#4ea8de', '#ff8c69', '#b388ff'];
+const SCENES = { harbor, market, lake };
 
-const canvasLeft = document.getElementById('pictureLeft');
-const canvasRight = document.getElementById('pictureRight');
-const ctxLeft = canvasLeft.getContext('2d');
-const ctxRight = canvasRight.getContext('2d');
-const timerEl = document.getElementById('timer');
-const scoreEl = document.getElementById('score');
-const remainingEl = document.getElementById('remaining');
-const dotsEl = document.getElementById('dots');
-const chipsEl = document.getElementById('chips');
-const hintBtn = document.getElementById('hintBtn');
-const hintCountEl = document.getElementById('hintCount');
-const statusEl = document.getElementById('status');
-const startOverlay = document.getElementById('startOverlay');
-const winOverlay = document.getElementById('winOverlay');
+const els = {
+  scene: document.getElementById('scene-select'),
+  difficulty: document.getElementById('difficulty-select'),
+  newGame: document.getElementById('new-game'),
+  hint: document.getElementById('hint-btn'),
+  mute: document.getElementById('mute-btn'),
+  score: document.getElementById('hud-score'),
+  time: document.getElementById('hud-time'),
+  streak: document.getElementById('hud-streak'),
+  found: document.getElementById('hud-found'),
+  hints: document.getElementById('hud-hints'),
+  message: document.getElementById('message'),
+  left: document.getElementById('canvas-left'),
+  right: document.getElementById('canvas-right'),
+  overlay: document.getElementById('win-overlay'),
+  winStats: document.getElementById('win-stats'),
+  playAgain: document.getElementById('play-again'),
+};
 
-let scene = HARBOR_SCENE;
-let difficultyKey = 'normal';
-let round = createRound(scene, difficultyKey, 20261216);
-let screen = 'start';
-let frozenClock = false;
-let foundAt = new Map();
-let confetti = [];
-let winShownAt = 0;
-const cursor = { picture: 1, x: 320, y: 240, visible: false };
+const ctxLeft = els.left.getContext('2d');
+const ctxRight = els.right.getContext('2d');
 
-/** Ease-out-back for the marker pop. */
-function popScale(ageMs) {
-  const t = Math.min(1, ageMs / 280);
-  const c = 1.70158;
-  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+let game = null;
+let hintDiff = null;
+let hintUntil = 0;
+let ripples = [];
+let pops = [];
+let frozenElapsedMs = null;
+let winShown = false;
+
+function activeSet() {
+  return new Set(game.targets.map((d) => d.id));
 }
 
-/** One found marker: a coral ring with a white halo and its order number. */
-function drawMarker(ctx, diff, order, now) {
-  const age = now - (foundAt.get(diff.id) ?? now);
-  const scale = popScale(Math.max(0, age));
-  const radius = diff.r * 0.95 * scale;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(diff.x, diff.y, radius, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-  ctx.lineWidth = 7;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(diff.x, diff.y, radius, 0, Math.PI * 2);
-  ctx.strokeStyle = '#ef476f';
-  ctx.lineWidth = 3.6;
-  ctx.stroke();
-  const badgeX = diff.x + radius * 0.72;
-  const badgeY = diff.y - radius * 0.72;
-  ctx.beginPath();
-  ctx.arc(badgeX, badgeY, 10.5, 0, Math.PI * 2);
-  ctx.fillStyle = '#ef476f';
-  ctx.fill();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 12px "Segoe UI", Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(String(order), badgeX, badgeY + 0.5);
-  ctx.restore();
-}
-
-/** The pulsing ring a hint leaves around its difference. */
-function drawHintRing(ctx, diff, now) {
-  const pulse = (now % 1150) / 1150;
-  const radius = diff.r + 34 * (1 - pulse) + 4;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(diff.x, diff.y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = `rgba(255, 214, 90, ${0.16 * (1 - pulse)})`;
-  ctx.fill();
-  ctx.setLineDash([9, 7]);
-  ctx.strokeStyle = `rgba(255, 183, 3, ${1 - pulse * 0.45})`;
-  ctx.lineWidth = 3.4;
-  ctx.stroke();
-  ctx.restore();
-}
-
-/** The fading cross a miss leaves behind. */
-function drawMissRipple(ctx, miss, now) {
-  const age = now - miss.at;
-  if (age > 520) return;
-  const t = age / 520;
-  ctx.save();
-  ctx.globalAlpha = 1 - t;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(miss.x, miss.y, 6 + t * 18, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = '#ef476f';
-  ctx.lineWidth = 2.6;
-  const arm = 7;
-  ctx.beginPath();
-  ctx.moveTo(miss.x - arm, miss.y - arm);
-  ctx.lineTo(miss.x + arm, miss.y + arm);
-  ctx.moveTo(miss.x + arm, miss.y - arm);
-  ctx.lineTo(miss.x - arm, miss.y + arm);
-  ctx.stroke();
-  ctx.restore();
-}
-
-/** The keyboard player's ring cursor. */
-function drawCursor(ctx) {
-  if (!cursor.visible) return;
-  ctx.save();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 4.6;
-  ctx.beginPath();
-  ctx.arc(cursor.x, cursor.y, 17, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = '#ffb703';
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.arc(cursor.x, cursor.y, 17, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  for (const [dx, dy] of [[0, -24], [0, 24], [-24, 0], [24, 0]]) {
-    ctx.moveTo(cursor.x + dx * 0.72, cursor.y + dy * 0.72);
-    ctx.lineTo(cursor.x + dx, cursor.y + dy);
+function drawScene(ctx, altered) {
+  game.scene.draw(ctx, altered ? activeSet() : new Set());
+  // Found markers on both panels.
+  for (const d of game.targets) {
+    if (!game.found.has(d.id)) continue;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r + 6, 0, Math.PI * 2);
+    ctx.strokeStyle = '#2ecc71';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r + 6, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
   }
-  ctx.stroke();
-  ctx.restore();
-}
-
-/** Confetti pieces for the win, stepped and drawn on both pictures. */
-function spawnConfetti() {
-  confetti = [];
-  for (let i = 0; i < 130; i += 1) {
-    confetti.push({
-      x: Math.random() * 640,
-      y: -20 - Math.random() * 180,
-      vx: (Math.random() - 0.5) * 46,
-      vy: 62 + Math.random() * 88,
-      rot: Math.random() * Math.PI,
-      vr: (Math.random() - 0.5) * 7,
-      w: 6 + Math.random() * 6,
-      h: 4 + Math.random() * 5,
-      colour: CONFETTI_COLOURS[i % CONFETTI_COLOURS.length],
-    });
+  // Hint pulse.
+  if (hintDiff && performance.now() < hintUntil) {
+    const pulse = 1 + 0.18 * Math.sin(performance.now() / 140);
+    ctx.beginPath();
+    ctx.arc(hintDiff.x, hintDiff.y, (hintDiff.r + 10) * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ffd94d';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([10, 7]);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
-}
-
-function stepConfetti(ctx, dt) {
-  for (const piece of confetti) {
-    piece.x += piece.vx * dt;
-    piece.y += piece.vy * dt;
-    piece.rot += piece.vr * dt;
-    if (piece.y > 500) piece.y = -14;
-    ctx.save();
-    ctx.translate(piece.x, piece.y);
-    ctx.rotate(piece.rot);
-    ctx.fillStyle = piece.colour;
-    ctx.fillRect(-piece.w / 2, -piece.h / 2, piece.w, piece.h);
-    ctx.restore();
-  }
-}
-
-/** Draw one picture: the scene, then markers, hint, ripple and cursor. */
-function drawPicture(ctx, changed, now, t, dt) {
-  ctx.setTransform(2, 0, 0, 2, 0, 0);
-  scene.draw(ctx, changed ? new Set(round.active.map((d) => d.id)) : EMPTY_SET, t);
-  round.foundOrder.forEach((diff, index) => drawMarker(ctx, diff, index + 1, now));
-  if (round.hintTarget && now < round.hintUntil) drawHintRing(ctx, round.hintTarget, now);
-  if (round.lastMiss) drawMissRipple(ctx, round.lastMiss, now);
-  if ((changed && cursor.picture === 1) || (!changed && cursor.picture === 0)) drawCursor(ctx);
-  if (screen === 'won') stepConfetti(ctx, dt);
-}
-
-/** Refresh every HUD number, dot and chip from the round. */
-function updateHud() {
-  remainingEl.textContent = String(remainingCount(round));
-  scoreEl.textContent = String(round.score);
-  timerEl.textContent = formatTime(round.elapsed);
-  hintCountEl.textContent = String(round.hintsLeft);
-  hintBtn.disabled = round.hintsLeft <= 0 || screen !== 'playing';
-  dotsEl.innerHTML = round.active
-    .map((diff) => `<span class="dot${round.found.has(diff.id) ? ' found' : ''}"></span>`)
-    .join('');
-  if (round.foundOrder.length === 0) {
-    chipsEl.innerHTML = '<span class="chip chip-empty">Nothing yet — click a difference in either picture</span>';
-  } else {
-    chipsEl.innerHTML = round.foundOrder
-      .map((diff, index) => `<span class="chip"><b>${index + 1}</b>${diff.label}</span>`)
-      .join('');
-  }
-}
-
-/** Start a fresh round of the current scene and difficulty. */
-function newRound(seed) {
-  round = createRound(scene, difficultyKey, seed ?? (Date.now() % 2147483647));
-  foundAt = new Map();
-  confetti = [];
-  screen = 'playing';
-  startOverlay.classList.add('overlay-hidden');
-  winOverlay.classList.add('overlay-hidden');
-  document.getElementById('sceneNameLeft').textContent = scene.name;
-  updateHud();
-  statusEl.textContent = `New round: find ${round.active.length} differences in ${scene.name}.`;
-}
-
-/** Show the win panel with stars and the round's numbers. */
-function showWin() {
-  screen = 'won';
-  winShownAt = performance.now();
-  spawnConfetti();
-  playWin();
-  const stars = starRating(round);
-  document.getElementById('winStars').innerHTML =
-    '★'.repeat(stars) + `<span class="dim">${'★'.repeat(3 - stars)}</span>`;
-  document.getElementById('winTitle').textContent = WIN_TITLES[scene.id] ?? 'All found!';
-  document.getElementById('winStats').innerHTML = `
-    <div><dt>Time</dt><dd>${formatTime(round.elapsed)}</dd></div>
-    <div><dt>Score</dt><dd>${round.score}</dd></div>
-    <div><dt>Misses</dt><dd>${round.misses}</dd></div>
-    <div><dt>Hints used</dt><dd>${round.hintsUsed}</dd></div>
-    <div><dt>Best streak</dt><dd>${round.bestStreak}</dd></div>`;
-  winOverlay.classList.remove('overlay-hidden');
-  statusEl.textContent = `You found every difference in ${formatTime(round.elapsed)}. Score ${round.score}.`;
-  updateHud();
-}
-
-/** One guess from a click or the keyboard ring. */
-function handleGuess(x, y) {
-  if (screen !== 'playing') return;
+  // Hit pops.
   const now = performance.now();
-  const outcome = guessAt(round, x, y, now);
-  if (outcome.result === 'found') {
-    foundAt.set(outcome.diff.id, now);
-    playFound();
-    const combo = outcome.bonus > 0 ? ` Combo ×${outcome.streak} (+${outcome.bonus}).` : '';
-    statusEl.textContent = `Found: ${outcome.diff.label}.${combo} ${remainingCount(round)} to find.`;
-    updateHud();
-    if (round.status === 'won') {
-      window.setTimeout(showWin, frozenClock ? 0 : 680);
-    }
-  } else if (outcome.result === 'miss') {
-    playMiss();
-    statusEl.textContent = 'Not there. Keep looking.';
-    updateHud();
+  for (const pop of pops) {
+    const age = (now - pop.at) / 450;
+    if (age >= 1) continue;
+    ctx.beginPath();
+    ctx.arc(pop.x, pop.y, pop.r + age * 26, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(46, 204, 113, ${1 - age})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  // Miss ripples.
+  for (const ripple of ripples) {
+    const age = (now - ripple.at) / 550;
+    if (age >= 1) continue;
+    ctx.beginPath();
+    ctx.arc(ripple.x, ripple.y, 6 + age * 30, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(231, 76, 60, ${1 - age})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(ripple.x, ripple.y, 3 + age * 16, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(231, 76, 60, ${(1 - age) * 0.6})`;
+    ctx.stroke();
   }
 }
 
-/** Spend a hint on a random hiding difference. */
-function handleHint() {
-  if (screen !== 'playing') return;
-  const target = useHint(round, performance.now(), Math.random);
-  if (target !== null) {
-    playHint();
-    statusEl.textContent = 'A hint glows around one hiding difference.';
-    updateHud();
-  }
+function render() {
+  if (!game) return;
+  drawScene(ctxLeft, false);
+  drawScene(ctxRight, true);
+  const now = performance.now();
+  ripples = ripples.filter((r) => now - r.at < 550);
+  pops = pops.filter((p) => now - p.at < 450);
+  updateHud();
+  requestAnimationFrame(render);
 }
 
-/** Canvas click coordinates in picture space. */
-function picturePoint(event, canvas) {
+function updateHud() {
+  els.score.textContent = String(game.score);
+  const elapsed = frozenElapsedMs !== null ? frozenElapsedMs : elapsedMs(game, performance.now());
+  els.time.textContent = formatTime(elapsed);
+  els.streak.textContent = game.chain > 1 ? `x${game.chain}` : '—';
+  els.found.textContent = `${game.found.size}/${game.targets.length}`;
+  els.hints.textContent = String(game.hintsLeft);
+  els.hint.disabled = game.hintsLeft <= 0 || isFinished(game);
+}
+
+function say(text) {
+  els.message.textContent = text;
+}
+
+function showWin() {
+  if (winShown) return;
+  winShown = true;
+  const s = summary(game, performance.now());
+  els.winStats.innerHTML = [
+    `<div><span>Score</span><strong>${s.score}</strong></div>`,
+    `<div><span>Time</span><strong>${s.timeText}</strong></div>`,
+    `<div><span>Best streak</span><strong>x${s.bestStreak}</strong></div>`,
+    `<div><span>Accuracy</span><strong>${Math.round(s.accuracy * 100)}%</strong></div>`,
+  ].join('');
+  els.overlay.hidden = false;
+  playWin();
+}
+
+function logicalPoint(event, canvas) {
   const rect = canvas.getBoundingClientRect();
   return {
-    x: (event.clientX - rect.left) / rect.width * 640,
-    y: (event.clientY - rect.top) / rect.height * 480,
+    x: ((event.clientX - rect.left) / rect.width) * WORLD.width,
+    y: ((event.clientY - rect.top) / rect.height) * WORLD.height,
   };
 }
 
-canvasLeft.addEventListener('click', (event) => {
-  const point = picturePoint(event, canvasLeft);
-  cursor.picture = 0;
-  handleGuess(point.x, point.y);
-});
-canvasRight.addEventListener('click', (event) => {
-  const point = picturePoint(event, canvasRight);
-  cursor.picture = 1;
-  handleGuess(point.x, point.y);
-});
-
-hintBtn.addEventListener('click', handleHint);
-document.getElementById('restartBtn').addEventListener('click', () => { playClick(); newRound(); });
-document.getElementById('soundBtn').addEventListener('click', (event) => {
-  event.currentTarget.textContent = toggleMuted() ? 'Sound off' : 'Sound on';
-});
-document.getElementById('startBtn').addEventListener('click', () => { playClick(); newRound(); });
-document.getElementById('againBtn').addEventListener('click', () => { playClick(); newRound(); });
-document.getElementById('nextSceneBtn').addEventListener('click', () => {
-  playClick();
-  const next = SCENE_ORDER[(SCENE_ORDER.indexOf(scene.id) + 1) % SCENE_ORDER.length];
-  switchScene(next);
-});
-
-function switchScene(sceneId) {
-  scene = SCENES[sceneId];
-  document.querySelectorAll('.scene-tab').forEach((tab) => {
-    tab.classList.toggle('is-active', tab.dataset.scene === sceneId);
-  });
-  newRound();
-}
-
-document.querySelectorAll('.scene-tab').forEach((tab) => {
-  tab.addEventListener('click', () => { playClick(); switchScene(tab.dataset.scene); });
-});
-document.querySelectorAll('.difficulty button').forEach((button) => {
-  button.addEventListener('click', () => {
-    difficultyKey = button.dataset.difficulty;
-    document.querySelectorAll('.difficulty button').forEach((other) => {
-      other.classList.toggle('is-active', other === button);
-    });
-    playClick();
-    newRound();
-  });
-});
-
-window.addEventListener('keydown', (event) => {
-  const step = event.shiftKey ? 3 : 11;
-  if (event.key === 'ArrowLeft') { cursor.x = Math.max(8, cursor.x - step); cursor.visible = true; event.preventDefault(); }
-  else if (event.key === 'ArrowRight') { cursor.x = Math.min(632, cursor.x + step); cursor.visible = true; event.preventDefault(); }
-  else if (event.key === 'ArrowUp') { cursor.y = Math.max(8, cursor.y - step); cursor.visible = true; event.preventDefault(); }
-  else if (event.key === 'ArrowDown') { cursor.y = Math.min(472, cursor.y + step); cursor.visible = true; event.preventDefault(); }
-  else if (event.key === 'Tab') { cursor.picture = cursor.picture === 0 ? 1 : 0; cursor.visible = true; event.preventDefault(); }
-  else if (event.key === 'Enter' || event.key === ' ') {
-    if (screen === 'start') newRound();
-    else if (screen === 'won') newRound();
-    else handleGuess(cursor.x, cursor.y);
-    event.preventDefault();
+function onCanvasClick(event) {
+  if (!game || isFinished(game) || frozenElapsedMs !== null) return;
+  const { x, y } = logicalPoint(event, event.currentTarget);
+  const outcome = guess(game, x, y, performance.now());
+  if (outcome.result === 'hit') {
+    pops.push({ x: outcome.diff.x, y: outcome.diff.y, r: outcome.diff.r, at: performance.now() });
+    if (hintDiff && hintDiff.id === outcome.diff.id) hintDiff = null;
+    playFind();
+    say(outcome.bonus > 0
+      ? `Found the ${outcome.diff.label.toLowerCase()}! +${outcome.points} (streak bonus +${outcome.bonus})`
+      : `Found the ${outcome.diff.label.toLowerCase()}! +${outcome.points}`);
+    if (isFinished(game)) showWin();
+  } else if (outcome.result === 'miss') {
+    ripples.push({ x, y, at: performance.now() });
+    playMiss();
+    say(outcome.close
+      ? 'So close — you are warm! Still −25 and the streak resets.'
+      : 'Not there — miss, −25 points. Streak reset.');
+  } else if (outcome.result === 'already') {
+    say('You already found that one.');
   }
-  else if (event.key === 'h' || event.key === 'H') handleHint();
-  else if (event.key === 'r' || event.key === 'R') newRound();
-  else if (event.key === 'm' || event.key === 'M') {
-    document.getElementById('soundBtn').textContent = toggleMuted() ? 'Sound off' : 'Sound on';
-  }
-});
-
-/** The staging surface shots.js drives: real guesses, real hints, frozen clock. */
-const staging = {
-  startRound(sceneId, difficulty, seed) {
-    scene = SCENES[sceneId];
-    difficultyKey = difficulty;
-    document.querySelectorAll('.scene-tab').forEach((tab) => {
-      tab.classList.toggle('is-active', tab.dataset.scene === sceneId);
-    });
-    document.querySelectorAll('.difficulty button').forEach((button) => {
-      button.classList.toggle('is-active', button.dataset.difficulty === difficulty);
-    });
-    frozenClock = true;
-    newRound(seed);
-  },
-  guess(diffId) {
-    const diff = round.active.find((d) => d.id === diffId);
-    if (diff) handleGuess(diff.x, diff.y);
-  },
-  missAt(x, y) {
-    handleGuess(x, y);
-  },
-  hint(diffId) {
-    const hiding = round.active.filter((d) => !round.found.has(d.id));
-    const index = hiding.findIndex((d) => d.id === diffId);
-    const target = useHint(round, performance.now(), () => (index + 0.5) / hiding.length);
-    if (target !== null) {
-      round.hintUntil = Number.POSITIVE_INFINITY;
-      updateHud();
-    }
-  },
-  setElapsed(seconds) {
-    round.elapsed = seconds;
-    updateHud();
-  },
-  settleMarkers() {
-    const past = performance.now() - 2000;
-    for (const id of foundAt.keys()) foundAt.set(id, past);
-  },
-  winNow() {
-    if (round.status === 'won' && screen !== 'won') showWin();
-  },
-};
-
-const params = new URLSearchParams(window.location.search);
-if (params.has('shot')) {
-  stageShot(params.get('shot'), staging);
-} else {
   updateHud();
 }
 
-let lastFrame = performance.now();
-function frame(now) {
-  const dt = Math.min(0.05, (now - lastFrame) / 1000);
-  lastFrame = now;
-  if (screen === 'playing' && !frozenClock) {
-    round.elapsed += dt;
-    timerEl.textContent = formatTime(round.elapsed);
-  }
-  const t = now / 1000;
-  drawPicture(ctxLeft, false, now, t, dt);
-  drawPicture(ctxRight, true, now, t, dt);
-  requestAnimationFrame(frame);
+function startGame() {
+  const scene = SCENES[els.scene.value] || harbor;
+  game = createGame(scene, els.difficulty.value, Math.random, performance.now());
+  hintDiff = null;
+  ripples = [];
+  pops = [];
+  frozenElapsedMs = null;
+  winShown = false;
+  els.overlay.hidden = true;
+  say(`${scene.name} — find ${game.targets.length} differences. Click either picture.`);
+  updateHud();
 }
-requestAnimationFrame(frame);
 
-void DIFFICULTIES;
-void isMuted;
-void winShownAt;
+function onHint() {
+  const diff = useHint(game, Math.random);
+  if (!diff) {
+    say('No hints left.');
+    return;
+  }
+  hintDiff = diff;
+  hintUntil = performance.now() + 2600;
+  playHint();
+  say('Hint: look inside the dashed circle.');
+  updateHud();
+}
+
+function syncMuteButton() {
+  els.mute.textContent = isMuted() ? 'Sound: off' : 'Sound: on';
+  els.mute.setAttribute('aria-pressed', String(isMuted()));
+}
+
+function init() {
+  for (const scene of Object.values(SCENES)) {
+    const option = document.createElement('option');
+    option.value = scene.id;
+    option.textContent = scene.name;
+    els.scene.appendChild(option);
+  }
+  for (const difficulty of Object.values(DIFFICULTIES)) {
+    const option = document.createElement('option');
+    option.value = difficulty.key;
+    option.textContent = `${difficulty.label} (${difficulty.count})`;
+    els.difficulty.appendChild(option);
+  }
+  els.difficulty.value = 'normal';
+
+  els.left.addEventListener('click', onCanvasClick);
+  els.right.addEventListener('click', onCanvasClick);
+  els.newGame.addEventListener('click', startGame);
+  els.playAgain.addEventListener('click', startGame);
+  els.hint.addEventListener('click', onHint);
+  els.mute.addEventListener('click', () => {
+    setMuted(!isMuted());
+    syncMuteButton();
+  });
+  els.scene.addEventListener('change', startGame);
+  els.difficulty.addEventListener('change', startGame);
+  syncMuteButton();
+
+  const shot = shotName(window.location.search);
+  if (shot) {
+    const staged = stageShot(shot, SCENES);
+    if (staged) {
+      game = staged.game;
+      hintDiff = staged.hintDiff;
+      hintUntil = performance.now() + 60000;
+      frozenElapsedMs = staged.frozenElapsedMs;
+      els.scene.value = game.scene.id;
+      els.difficulty.value = game.difficulty.key;
+      say(shot === 'end' ? 'All differences found — round complete!' : 'Find the differences between the two pictures.');
+      if (shot === 'end') showWin();
+      updateHud();
+      requestAnimationFrame(render);
+      return;
+    }
+  }
+
+  startGame();
+  requestAnimationFrame(render);
+}
+
+init();
