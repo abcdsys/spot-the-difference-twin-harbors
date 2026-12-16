@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin Harbors — Spot the Difference</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◉</span>
+      <div>
+        <h1>Twin Harbors</h1>
+        <p>Spot the Difference</p>
+      </div>
+    </div>
+    <div class="scene-tabs" role="tablist" aria-label="Scene">
+      <button class="scene-tab is-active" data-scene="harbor" role="tab">Harbor Morning</button>
+      <button class="scene-tab" data-scene="market" role="tab">Night Market</button>
+    </div>
+    <div class="top-stats">
+      <div class="pill"><span class="pill-label">Time</span><strong id="timer">0:00</strong></div>
+      <div class="pill"><span class="pill-label">Score</span><strong id="score">0</strong></div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <figure class="frame">
+      <figcaption><span class="frame-tag tag-original">Original</span><span class="frame-name" id="sceneNameLeft">Harbor Morning</span></figcaption>
+      <canvas id="pictureLeft" width="1280" height="960" aria-label="Original picture. Click a spot that differs from the other picture."></canvas>
+    </figure>
+    <figure class="frame">
+      <figcaption><span class="frame-tag tag-changed">Changed</span><span class="frame-name">Find every difference</span></figcaption>
+      <canvas id="pictureRight" width="1280" height="960" aria-label="Changed picture. Click a spot that differs from the original."></canvas>
+    </figure>
+  </main>
+
+  <section class="found-row" aria-label="Differences found">
+    <span class="found-label">Found</span>
+    <div class="chips" id="chips"><span class="chip chip-empty">Nothing yet — click a difference in either picture</span></div>
+  </section>
+
+  <footer class="controls">
+    <div class="counter">
+      <strong id="remaining">8</strong>
+      <span>to find</span>
+      <div class="dots" id="dots" aria-hidden="true"></div>
+    </div>
+    <div class="control-group">
+      <button class="btn btn-hint" id="hintBtn">Hint <span class="btn-count" id="hintCount">3</span></button>
+      <button class="btn" id="restartBtn">New round</button>
+      <button class="btn btn-quiet" id="soundBtn" aria-label="Toggle sound">Sound on</button>
+    </div>
+    <div class="difficulty" role="group" aria-label="Difficulty">
+      <button data-difficulty="easy">Easy · 5</button>
+      <button data-difficulty="normal" class="is-active">Normal · 8</button>
+      <button data-difficulty="hard">Hard · 11</button>
+    </div>
+    <p class="keys">Click either picture · Arrow keys + Enter also play · H hint · R new round</p>
+  </footer>
+
+  <div class="overlay" id="startOverlay">
+    <div class="panel">
+      <p class="panel-eyebrow">A spot-the-difference game</p>
+      <h2>Twin Harbors</h2>
+      <p class="panel-text">Two pictures, a handful of quiet changes. Click every spot where the
+      right-hand picture differs from the left — a recoloured sail, a missing cat, a clock
+      telling a different time. Find them all to win.</p>
+      <div class="how">
+        <div><strong>Click</strong><span>either picture to guess</span></div>
+        <div><strong>Hint</strong><span>glows around one hiding spot</span></div>
+        <div><strong>Score</strong><span>faster and cleaner scores more</span></div>
+      </div>
+      <div class="panel-actions">
+        <button class="btn btn-primary" id="startBtn">Start hunting</button>
+      </div>
+      <p class="panel-note">Keyboard: arrow keys move the ring, Enter guesses, H hints, R restarts.</p>
+    </div>
+  </div>
+
+  <div class="overlay overlay-hidden" id="winOverlay">
+    <div class="panel panel-win">
+      <p class="panel-eyebrow">Every difference found</p>
+      <h2 id="winTitle">Harbor cleared!</h2>
+      <div class="stars" id="winStars" aria-label="Star rating">★★★</div>
+      <dl class="win-stats" id="winStats"></dl>
+      <div class="panel-actions">
+        <button class="btn btn-primary" id="againBtn">Play again</button>
+        <button class="btn" id="nextSceneBtn">Next scene</button>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="sr-only" id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
