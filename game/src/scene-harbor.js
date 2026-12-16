@@ -6,7 +6,7 @@ import {
   PICTURE_WIDTH, PICTURE_HEIGHT, skyGradient, blob, cloud, sun, flyingGull,
   standingGull, cat, sailboat, rowboat, lighthouse, house, clockFace,
   signBoard, umbrella, cafeTable, lanternPost, crate, barrel, ropeCoil,
-  flowerBox, chimneySmoke, bunting, person, bicycle,
+  flowerBox, chimneySmoke, bunting, person, bicycle, vignette,
 } from './draw.js';
 
 export const HARBOR_DIFFS = [
@@ -192,6 +192,7 @@ export function drawHarbor(ctx, diffs, t) {
   rowboat(ctx, diffs.has('rowboatShift') ? 420 : 394, 340, 0.9, '#e76f51');
   drawShore(ctx, diffs, t);
   drawPier(ctx, diffs, t);
+  vignette(ctx, 0.13);
 }
 
 export const HARBOR_SCENE = {

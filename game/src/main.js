@@ -9,6 +9,8 @@ import {
 } from './game.js';
 import { playFound, playMiss, playHint, playWin, playClick, toggleMuted, isMuted } from './audio.js';
 import { stageShot } from './shots.js';
+import { burstAt, missRippleAt, floatLabel, clearEffects, drawEffects } from './effects.js';
+import { bestRecord, recordClear, countFound, describeRecord } from './progress.js';
 
 const SCENES = { harbor: HARBOR_SCENE, market: MARKET_SCENE };
 const EMPTY_SET = new Set();
@@ -33,6 +35,7 @@ let scene = HARBOR_SCENE;
 let difficultyKey = 'normal';
 let round = createRound(scene, difficultyKey, 20261216);
 let screen = 'start';
+let paused = false;
 let frozenClock = false;
 let foundAt = new Map();
 let confetti = [];
@@ -183,7 +186,25 @@ function drawPicture(ctx, changed, now, t, dt) {
   if (round.hintTarget && now < round.hintUntil) drawHintRing(ctx, round.hintTarget, now);
   if (round.lastMiss) drawMissRipple(ctx, round.lastMiss, now);
   if ((changed && cursor.picture === 1) || (!changed && cursor.picture === 0)) drawCursor(ctx);
+  drawEffects(ctx, dt);
   if (screen === 'won') stepConfetti(ctx, dt);
+  if (paused && screen === 'playing') drawPausedVeil(ctx);
+}
+
+/** A soft veil and label while the round is paused. */
+function drawPausedVeil(ctx) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(10, 32, 39, 0.45)';
+  ctx.fillRect(0, 0, 640, 480);
+  ctx.fillStyle = '#fdf6e3';
+  ctx.font = 'bold 30px Georgia, "Times New Roman", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Paused', 320, 228);
+  ctx.font = '600 14px "Segoe UI", Arial, sans-serif';
+  ctx.fillStyle = '#9fd8d2';
+  ctx.fillText('Press P or the Pause button to keep hunting', 320, 258);
+  ctx.restore();
 }
 
 /** Refresh every HUD number, dot and chip from the round. */
@@ -205,15 +226,27 @@ function updateHud() {
   }
 }
 
+/** Show the stored record for the current scene and difficulty. */
+function refreshRecordLine() {
+  const line = document.getElementById('recordLine');
+  if (!line) return;
+  line.textContent = `${scene.name} · ${DIFFICULTIES[difficultyKey].name} — ${describeRecord(bestRecord(scene.id, difficultyKey))}`;
+}
+
 /** Start a fresh round of the current scene and difficulty. */
 function newRound(seed) {
   round = createRound(scene, difficultyKey, seed ?? (Date.now() % 2147483647));
   foundAt = new Map();
   confetti = [];
+  paused = false;
+  clearEffects();
+  const pauseButton = document.getElementById('pauseBtn');
+  if (pauseButton) pauseButton.textContent = 'Pause';
   screen = 'playing';
   startOverlay.classList.add('overlay-hidden');
   winOverlay.classList.add('overlay-hidden');
   document.getElementById('sceneNameLeft').textContent = scene.name;
+  refreshRecordLine();
   updateHud();
   statusEl.textContent = `New round: find ${round.active.length} differences in ${scene.name}.`;
 }
@@ -225,6 +258,17 @@ function showWin() {
   spawnConfetti();
   playWin();
   const stars = starRating(round);
+  const filed = recordClear(scene.id, difficultyKey, round.score, round.elapsed, stars);
+  const recordLine = document.getElementById('winRecord');
+  if (recordLine) {
+    const flags = [
+      filed.newBestScore ? 'New best score' : null,
+      filed.newBestTime ? 'Fastest clear yet' : null,
+    ].filter(Boolean);
+    recordLine.textContent = flags.length > 0
+      ? `${flags.join(' · ')} — ${describeRecord(filed.record)}`
+      : describeRecord(filed.record);
+  }
   document.getElementById('winStars').innerHTML =
     '★'.repeat(stars) + `<span class="dim">${'★'.repeat(3 - stars)}</span>`;
   document.getElementById('winTitle').textContent =
@@ -241,12 +285,16 @@ function showWin() {
 
 /** One guess from a click or the keyboard ring. */
 function handleGuess(x, y) {
-  if (screen !== 'playing') return;
+  if (screen !== 'playing' || paused) return;
   const now = performance.now();
   const outcome = guessAt(round, x, y, now);
   if (outcome.result === 'found') {
     foundAt.set(outcome.diff.id, now);
     playFound();
+    burstAt(outcome.diff.x, outcome.diff.y, 1 + Math.min(0.6, outcome.combo * 0.12));
+    floatLabel(outcome.diff.x, outcome.diff.y - 14, `+${outcome.points}`, outcome.combo >= 3 ? '#ff8c69' : '#ffd60a');
+    if (outcome.combo >= 3) floatLabel(outcome.diff.x, outcome.diff.y + 16, `${outcome.combo} in a row`, '#2ec4b6');
+    countFound();
     statusEl.textContent = `Found: ${outcome.diff.label}. ${remainingCount(round)} to find.`;
     updateHud();
     if (round.status === 'won') {
@@ -254,9 +302,20 @@ function handleGuess(x, y) {
     }
   } else if (outcome.result === 'miss') {
     playMiss();
+    missRippleAt(x, y);
     statusEl.textContent = 'Not there. Keep looking.';
     updateHud();
   }
+}
+
+/** Pause or resume the hunt; the clock stops with the pictures. */
+function togglePause() {
+  if (screen !== 'playing') return;
+  paused = !paused;
+  const button = document.getElementById('pauseBtn');
+  if (button) button.textContent = paused ? 'Resume' : 'Pause';
+  statusEl.textContent = paused ? 'Paused.' : 'Hunting again.';
+  playClick();
 }
 
 /** Spend a hint on a random hiding difference. */
@@ -291,6 +350,7 @@ canvasRight.addEventListener('click', (event) => {
 });
 
 hintBtn.addEventListener('click', handleHint);
+document.getElementById('pauseBtn').addEventListener('click', togglePause);
 document.getElementById('restartBtn').addEventListener('click', () => { playClick(); newRound(); });
 document.getElementById('soundBtn').addEventListener('click', (event) => {
   event.currentTarget.textContent = toggleMuted() ? 'Sound off' : 'Sound on';
@@ -338,6 +398,7 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
   }
   else if (event.key === 'h' || event.key === 'H') handleHint();
+  else if (event.key === 'p' || event.key === 'P') togglePause();
   else if (event.key === 'r' || event.key === 'R') newRound();
   else if (event.key === 'm' || event.key === 'M') {
     document.getElementById('soundBtn').textContent = toggleMuted() ? 'Sound off' : 'Sound on';
@@ -398,7 +459,7 @@ let lastFrame = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
-  if (screen === 'playing' && !frozenClock) {
+  if (screen === 'playing' && !frozenClock && !paused) {
     round.elapsed += dt;
     timerEl.textContent = formatTime(round.elapsed);
   }

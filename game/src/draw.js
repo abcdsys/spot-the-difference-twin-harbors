@@ -13,6 +13,18 @@ export function skyGradient(ctx, stops) {
   ctx.fillRect(0, 0, PICTURE_WIDTH, PICTURE_HEIGHT);
 }
 
+/** A soft vignette that darkens the picture corners, for depth. */
+export function vignette(ctx, strength = 0.16) {
+  const gradient = ctx.createRadialGradient(
+    PICTURE_WIDTH / 2, PICTURE_HEIGHT / 2, PICTURE_HEIGHT * 0.42,
+    PICTURE_WIDTH / 2, PICTURE_HEIGHT / 2, PICTURE_WIDTH * 0.72,
+  );
+  gradient.addColorStop(0, 'rgba(8, 24, 32, 0)');
+  gradient.addColorStop(1, `rgba(8, 24, 32, ${strength})`);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, PICTURE_WIDTH, PICTURE_HEIGHT);
+}
+
 /** A soft-edged ellipse, the building block for clouds and bushes. */
 export function blob(ctx, x, y, rx, ry, colour) {
   ctx.fillStyle = colour;

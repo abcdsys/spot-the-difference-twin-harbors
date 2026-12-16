@@ -5,7 +5,7 @@
 import {
   PICTURE_WIDTH, PICTURE_HEIGHT, skyGradient, blob, moon, star, cat,
   signBoard, crate, paperLantern, stringLights, fruitPile, steam, bunting,
-  person,
+  person, vignette,
 } from './draw.js';
 
 export const MARKET_DIFFS = [
@@ -161,6 +161,7 @@ export function drawMarket(ctx, diffs, t) {
   person(ctx, 414, 448, 1.05, '#4ea8de', null);
   blob(ctx, 206, 452, 20, 5, 'rgba(0,0,0,0.25)');
   blob(ctx, 414, 456, 20, 5, 'rgba(0,0,0,0.25)');
+  vignette(ctx, 0.2);
 }
 
 export const MARKET_SCENE = {

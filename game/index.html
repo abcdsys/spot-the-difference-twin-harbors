@@ -50,6 +50,7 @@
     </div>
     <div class="control-group">
       <button class="btn btn-hint" id="hintBtn">Hint <span class="btn-count" id="hintCount">3</span></button>
+      <button class="btn" id="pauseBtn">Pause</button>
       <button class="btn" id="restartBtn">New round</button>
       <button class="btn btn-quiet" id="soundBtn" aria-label="Toggle sound">Sound on</button>
     </div>
@@ -76,7 +77,8 @@
       <div class="panel-actions">
         <button class="btn btn-primary" id="startBtn">Start hunting</button>
       </div>
-      <p class="panel-note">Keyboard: arrow keys move the ring, Enter guesses, H hints, R restarts.</p>
+      <p class="panel-record" id="recordLine"></p>
+      <p class="panel-note">Keyboard: arrow keys move the ring, Enter guesses, H hints, P pauses, R restarts. Finds in a row earn combo points.</p>
     </div>
   </div>
 
@@ -86,6 +88,7 @@
       <h2 id="winTitle">Harbor cleared!</h2>
       <div class="stars" id="winStars" aria-label="Star rating">★★★</div>
       <dl class="win-stats" id="winStats"></dl>
+      <p class="panel-record" id="winRecord"></p>
       <div class="panel-actions">
         <button class="btn btn-primary" id="againBtn">Play again</button>
         <button class="btn" id="nextSceneBtn">Next scene</button>

@@ -47,6 +47,8 @@ export function createRound(scene, difficultyKey, seed) {
     hintsLeft: difficulty.hints,
     hintsUsed: 0,
     score: 0,
+    combo: 0,
+    bestCombo: 0,
     elapsed: 0,
     status: 'playing',
     hintTarget: null,
@@ -84,6 +86,7 @@ export function guessAt(round, x, y, now) {
   }
   if (nearest === null) {
     round.misses += 1;
+    round.combo = 0;
     round.score = Math.max(0, round.score - 15);
     round.lastMiss = { x, y, at: now };
     return { result: 'miss' };
@@ -91,7 +94,10 @@ export function guessAt(round, x, y, now) {
   if (round.found.has(nearest.id)) return { result: 'already', diff: nearest };
   round.found.add(nearest.id);
   round.foundOrder.push(nearest);
-  round.score += 100;
+  round.combo += 1;
+  round.bestCombo = Math.max(round.bestCombo, round.combo);
+  const points = 100 + comboBonus(round.combo);
+  round.score += points;
   round.lastFoundAt = now;
   if (round.hintTarget && round.hintTarget.id === nearest.id) round.hintTarget = null;
   if (round.found.size === round.active.length) {
@@ -99,7 +105,17 @@ export function guessAt(round, x, y, now) {
     round.score += Math.max(0, 300 - Math.floor(round.elapsed) * 2);
     round.score += round.hintsLeft * 25;
   }
-  return { result: 'found', diff: nearest };
+  return { result: 'found', diff: nearest, points, combo: round.combo };
+}
+
+/**
+ * Extra points for a streak of finds with no miss between them: the second
+ * find in a row earns +10, the third +20, capped at +50 from the sixth on,
+ * so a clean sweep is worth visibly more than a scattered one.
+ */
+export function comboBonus(combo) {
+  if (combo < 2) return 0;
+  return Math.min(50, (combo - 1) * 10);
 }
 
 /**
