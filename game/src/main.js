@@ -7,7 +7,7 @@ import {
   DIFFICULTIES, createRound, guessAt, useHint, remainingCount,
   starRating, formatTime,
 } from './game.js';
-import { playFound, playMiss, playHint, playWin, playClick, toggleMuted, isMuted } from './audio.js';
+import { playFound, playMiss, playHint, playWin, playClick, playPause, toggleMuted, isMuted } from './audio.js';
 import { stageShot } from './shots.js';
 import { burstAt, missRippleAt, floatLabel, clearEffects, drawEffects } from './effects.js';
 import { bestRecord, recordClear, countFound, describeRecord } from './progress.js';
@@ -290,7 +290,7 @@ function handleGuess(x, y) {
   const outcome = guessAt(round, x, y, now);
   if (outcome.result === 'found') {
     foundAt.set(outcome.diff.id, now);
-    playFound();
+    playFound(outcome.combo);
     burstAt(outcome.diff.x, outcome.diff.y, 1 + Math.min(0.6, outcome.combo * 0.12));
     floatLabel(outcome.diff.x, outcome.diff.y - 14, `+${outcome.points}`, outcome.combo >= 3 ? '#ff8c69' : '#ffd60a');
     if (outcome.combo >= 3) floatLabel(outcome.diff.x, outcome.diff.y + 16, `${outcome.combo} in a row`, '#2ec4b6');
@@ -315,7 +315,7 @@ function togglePause() {
   const button = document.getElementById('pauseBtn');
   if (button) button.textContent = paused ? 'Resume' : 'Pause';
   statusEl.textContent = paused ? 'Paused.' : 'Hunting again.';
-  playClick();
+  playPause(paused);
 }
 
 /** Spend a hint on a random hiding difference. */

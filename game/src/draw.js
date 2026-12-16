@@ -195,40 +195,80 @@ export function cat(ctx, x, y, colour, collarColour) {
   ctx.fill();
 }
 
-/** A sailboat: hull, mast, two sails and an optional pennant flag. */
+/** A sailboat: hull with a waterline stripe, rigged mast, two sails, an
+ * optional pennant, and a soft reflection shimmering under the hull. */
 export function sailboat(ctx, x, y, scale, sailColour, hullColour, withFlag) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
+  // Reflection: a pale, broken mirror of hull and sails on the water.
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.translate(0, 26);
+  ctx.scale(1, -0.55);
+  ctx.fillStyle = sailColour;
+  ctx.beginPath();
+  ctx.moveTo(3, -58);
+  ctx.lineTo(3, -8);
+  ctx.lineTo(32, -8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = hullColour;
+  ctx.fillRect(-28, -2, 64, 10);
+  ctx.restore();
+  // Rigging lines from masthead to bow and stern.
+  ctx.strokeStyle = 'rgba(91, 70, 54, 0.55)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(0, -60);
+  ctx.lineTo(36, -2);
+  ctx.moveTo(0, -60);
+  ctx.lineTo(-28, -2);
+  ctx.stroke();
+  // Mast and boom.
   ctx.strokeStyle = '#5b4636';
   ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(0, -62);
+  ctx.moveTo(0, -7);
+  ctx.lineTo(35, -7);
   ctx.stroke();
+  // Main sail with a curved leech and two seam lines.
   ctx.fillStyle = sailColour;
   ctx.beginPath();
   ctx.moveTo(3, -60);
-  ctx.lineTo(3, -6);
-  ctx.lineTo(34, -6);
+  ctx.quadraticCurveTo(20, -34, 34, -8);
+  ctx.lineTo(3, -8);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.strokeStyle = 'rgba(51, 86, 107, 0.28)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(3, -42);
+  ctx.quadraticCurveTo(14, -30, 24, -10);
+  ctx.moveTo(3, -24);
+  ctx.quadraticCurveTo(10, -18, 17, -9);
+  ctx.stroke();
+  // Headsail on the forestay.
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
   ctx.beginPath();
   ctx.moveTo(-3, -54);
-  ctx.lineTo(-3, -6);
-  ctx.lineTo(-26, -6);
+  ctx.quadraticCurveTo(-14, -30, -26, -8);
+  ctx.lineTo(-3, -8);
   ctx.closePath();
   ctx.fill();
   if (withFlag) {
     ctx.fillStyle = '#ef476f';
     ctx.beginPath();
     ctx.moveTo(0, -62);
-    ctx.lineTo(15, -58);
-    ctx.lineTo(0, -54);
+    ctx.quadraticCurveTo(8, -61, 16, -58);
+    ctx.quadraticCurveTo(8, -55, 0, -54);
     ctx.closePath();
     ctx.fill();
   }
+  // Hull with a lighter gunwale stripe and a darker keel shadow.
   ctx.fillStyle = hullColour;
   ctx.beginPath();
   ctx.moveTo(-30, 0);
@@ -237,8 +277,16 @@ export function sailboat(ctx, x, y, scale, sailColour, hullColour, withFlag) {
   ctx.lineTo(-21, 13);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
   ctx.fillRect(-30, 0, 68, 3);
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  ctx.beginPath();
+  ctx.moveTo(-24, 10);
+  ctx.lineTo(31, 10);
+  ctx.lineTo(29, 13);
+  ctx.lineTo(-21, 13);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 }
 
@@ -266,10 +314,12 @@ export function rowboat(ctx, x, y, scale, hullColour) {
   ctx.restore();
 }
 
-/** A striped lighthouse with a lamp room. stripes is the red band count. */
+/** A striped lighthouse: tapered tower, gallery railing, lamp room with
+ * glazing bars, a door, and a light beam when the lamp is lit. */
 export function lighthouse(ctx, x, y, height, stripes, lampLit) {
   const width = 30;
   const top = y - height;
+  // Tower body, slightly tapered, with a shaded eastern edge.
   ctx.fillStyle = '#f7f3ea';
   ctx.beginPath();
   ctx.moveTo(x - width / 2, y);
@@ -278,6 +328,15 @@ export function lighthouse(ctx, x, y, height, stripes, lampLit) {
   ctx.lineTo(x + width / 2, y);
   ctx.closePath();
   ctx.fill();
+  ctx.fillStyle = 'rgba(51, 86, 107, 0.13)';
+  ctx.beginPath();
+  ctx.moveTo(x + width * 0.18, top + 16);
+  ctx.lineTo(x + width * 0.36, top + 16);
+  ctx.lineTo(x + width / 2, y);
+  ctx.lineTo(x + width * 0.3, y);
+  ctx.closePath();
+  ctx.fill();
+  // Red bands, clipped to the taper by computing each band's half width.
   ctx.fillStyle = '#e63946';
   const bandHeight = (height - 16) / (stripes * 2);
   for (let i = 0; i < stripes; i += 1) {
@@ -286,37 +345,80 @@ export function lighthouse(ctx, x, y, height, stripes, lampLit) {
     const half = width * (0.36 + 0.14 * t);
     ctx.fillRect(x - half, bandY, half * 2, bandHeight);
   }
+  // Door and a small stair window.
   ctx.fillStyle = '#33566b';
-  ctx.fillRect(x - 13, top + 8, 26, 9);
-  ctx.fillStyle = lampLit ? '#ffe66d' : '#9db4c0';
-  ctx.fillRect(x - 8, top - 4, 16, 12);
+  ctx.beginPath();
+  ctx.roundRect(x - 4.5, y - 15, 9, 15, 4);
+  ctx.fill();
+  ctx.fillStyle = '#ffe66d';
+  ctx.fillRect(x - 2.5, y - 34, 5, 7);
+  // Gallery deck with railing posts.
+  ctx.fillStyle = '#33566b';
+  ctx.fillRect(x - 14, top + 8, 28, 4);
+  ctx.lineWidth = 1.4;
   ctx.strokeStyle = '#33566b';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x - 8, top - 4, 16, 12);
+  ctx.beginPath();
+  for (let i = 0; i < 7; i += 1) {
+    const px = x - 12 + i * 4;
+    ctx.moveTo(px, top + 8);
+    ctx.lineTo(px, top + 2);
+  }
+  ctx.moveTo(x - 13, top + 2);
+  ctx.lineTo(x + 13, top + 2);
+  ctx.stroke();
+  // Lamp room: glowing glass divided by glazing bars, capped by a roof.
+  ctx.fillStyle = lampLit ? '#ffe66d' : '#9db4c0';
+  ctx.fillRect(x - 8, top - 6, 16, 9);
+  ctx.strokeStyle = '#33566b';
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(x - 8, top - 6, 16, 9);
+  ctx.beginPath();
+  ctx.moveTo(x - 2.7, top - 6);
+  ctx.lineTo(x - 2.7, top + 3);
+  ctx.moveTo(x + 2.7, top - 6);
+  ctx.lineTo(x + 2.7, top + 3);
+  ctx.stroke();
   ctx.fillStyle = '#e63946';
   ctx.beginPath();
-  ctx.moveTo(x - 12, top - 4);
-  ctx.lineTo(x, top - 16);
-  ctx.lineTo(x + 12, top - 4);
+  ctx.moveTo(x - 12, top - 6);
+  ctx.lineTo(x, top - 18);
+  ctx.lineTo(x + 12, top - 6);
   ctx.closePath();
   ctx.fill();
+  ctx.fillStyle = '#33566b';
+  ctx.beginPath();
+  ctx.arc(x, top - 19, 2, 0, Math.PI * 2);
+  ctx.fill();
   if (lampLit) {
-    ctx.fillStyle = 'rgba(255, 230, 109, 0.30)';
+    ctx.fillStyle = 'rgba(255, 230, 109, 0.28)';
     ctx.beginPath();
-    ctx.moveTo(x - 8, top + 2);
-    ctx.lineTo(x - 86, top - 14);
-    ctx.lineTo(x - 86, top + 22);
+    ctx.moveTo(x - 8, top - 2);
+    ctx.lineTo(x - 88, top - 16);
+    ctx.lineTo(x - 88, top + 20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 230, 109, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(x - 8, top - 2);
+    ctx.lineTo(x - 88, top - 24);
+    ctx.lineTo(x - 88, top + 28);
     ctx.closePath();
     ctx.fill();
   }
 }
 
-/** A harbour house: walls, pitched roof, door and a grid of windows. */
+/** A harbour house: walls with a shaded side, a pitched roof with ridge
+ * tiles, a chimney, a door with a step, and a 2x2 grid of windows whose
+ * lit ones glow warm. litWindows lists window indexes 0..3, row-major. */
 export function house(ctx, x, y, w, h, wall, roof, litWindows) {
+  // Walls and a soft shadow strip along the base.
   ctx.fillStyle = wall;
   ctx.fillRect(x, y - h, w, h);
-  ctx.fillStyle = 'rgba(0,0,0,0.08)';
-  ctx.fillRect(x, y - 6, w, 6);
+  ctx.fillStyle = 'rgba(0,0,0,0.07)';
+  ctx.fillRect(x + w - 8, y - h, 8, h);
+  ctx.fillStyle = 'rgba(0,0,0,0.10)';
+  ctx.fillRect(x, y - 5, w, 5);
+  // Roof: two slopes, a ridge cap, and tile ticks along the eaves.
   ctx.fillStyle = roof;
   ctx.beginPath();
   ctx.moveTo(x - 5, y - h);
@@ -324,12 +426,43 @@ export function house(ctx, x, y, w, h, wall, roof, litWindows) {
   ctx.lineTo(x + w + 5, y - h);
   ctx.closePath();
   ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  ctx.beginPath();
+  ctx.moveTo(x - 5, y - h);
+  ctx.lineTo(x + w / 2, y - h - 20);
+  ctx.lineTo(x + w / 2, y - h);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  for (let i = 1; i < 5; i += 1) {
+    const tx = x + (w / 5) * i;
+    ctx.moveTo(tx, y - h - 2);
+    ctx.lineTo(tx - 2, y - h + 3);
+  }
+  ctx.stroke();
+  // Chimney on the right slope.
+  ctx.fillStyle = '#8d6e63';
+  ctx.fillRect(x + w - 16, y - h - 16, 8, 13);
+  ctx.fillStyle = '#6d4c41';
+  ctx.fillRect(x + w - 17, y - h - 18, 10, 3);
+  // Door with a knob, a step, and a tiny wall lamp.
   ctx.fillStyle = '#5b4636';
-  ctx.fillRect(x + w / 2 - 7, y - 26, 14, 26);
+  ctx.beginPath();
+  ctx.roundRect(x + w / 2 - 7, y - 26, 14, 26, 3);
+  ctx.fill();
   ctx.fillStyle = '#ffd60a';
   ctx.beginPath();
   ctx.arc(x + w / 2 + 4, y - 13, 1.8, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = 'rgba(91, 70, 54, 0.5)';
+  ctx.fillRect(x + w / 2 - 10, y - 2, 20, 3);
+  ctx.fillStyle = '#ffe66d';
+  ctx.beginPath();
+  ctx.arc(x + w / 2 + 12, y - 24, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  // Windows: frames, cross mullions, and a sill under each.
   const cols = 2;
   const rows = 2;
   for (let r = 0; r < rows; r += 1) {
@@ -339,13 +472,17 @@ export function house(ctx, x, y, w, h, wall, roof, litWindows) {
       const lit = litWindows.includes(r * cols + c);
       ctx.fillStyle = lit ? '#ffe66d' : '#bfe3f2';
       ctx.fillRect(wx, wy, 13, 16);
-      ctx.strokeStyle = 'rgba(51,86,107,0.7)';
+      ctx.strokeStyle = 'rgba(51,86,107,0.75)';
       ctx.lineWidth = 1.6;
       ctx.strokeRect(wx, wy, 13, 16);
       ctx.beginPath();
       ctx.moveTo(wx + 6.5, wy);
       ctx.lineTo(wx + 6.5, wy + 16);
+      ctx.moveTo(wx, wy + 8);
+      ctx.lineTo(wx + 13, wy + 8);
       ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.fillRect(wx - 1.5, wy + 16, 16, 2.4);
     }
   }
 }
@@ -670,68 +807,190 @@ export function steam(ctx, x, y, phase) {
   }
 }
 
-/** A simple standing figure: head, body, legs. hatColour null means no hat. */
+/** A standing figure with arms, shoes and an optional hat. The fisher on
+ * the pier and the market shoppers share this build; hatColour null
+ * leaves the head bare, and the shirt colour is the caller's choice. */
 export function person(ctx, x, y, scale, shirt, hatColour) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
+  // Legs and shoes first, so the shirt overlaps their tops.
+  ctx.strokeStyle = '#33566b';
+  ctx.lineWidth = 3.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-3, -12);
+  ctx.lineTo(-4.5, -1);
+  ctx.moveTo(3, -12);
+  ctx.lineTo(4.5, -1);
+  ctx.stroke();
+  ctx.fillStyle = '#22303c';
+  ctx.beginPath();
+  ctx.ellipse(-5.5, -0.5, 3.4, 1.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(5.5, -0.5, 3.4, 1.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Torso with a collar notch.
+  ctx.fillStyle = shirt;
+  ctx.beginPath();
+  ctx.roundRect(-6.5, -29, 13, 18, 4);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath();
+  ctx.moveTo(-2.5, -29);
+  ctx.lineTo(0, -25.5);
+  ctx.lineTo(2.5, -29);
+  ctx.closePath();
+  ctx.fill();
+  // Arms hanging at a slight angle, hands as skin dots.
+  ctx.strokeStyle = shirt;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(-6, -26);
+  ctx.lineTo(-9.5, -15);
+  ctx.moveTo(6, -26);
+  ctx.lineTo(9.5, -15);
+  ctx.stroke();
   ctx.fillStyle = '#f2c094';
   ctx.beginPath();
-  ctx.arc(0, -34, 6, 0, Math.PI * 2);
+  ctx.arc(-9.5, -14, 1.9, 0, Math.PI * 2);
+  ctx.arc(9.5, -14, 1.9, 0, Math.PI * 2);
   ctx.fill();
+  // Head, ears, and a simple two-eye face.
+  ctx.beginPath();
+  ctx.arc(0, -35, 6.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#22303c';
+  ctx.beginPath();
+  ctx.arc(-2, -35.5, 0.85, 0, Math.PI * 2);
+  ctx.arc(2, -35.5, 0.85, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#b07d4f';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.arc(0, -33.4, 2.2, 0.3, Math.PI - 0.3);
+  ctx.stroke();
   if (hatColour) {
     ctx.fillStyle = hatColour;
     ctx.beginPath();
-    ctx.arc(0, -36, 6.4, Math.PI, 0);
+    ctx.arc(0, -37.5, 6.6, Math.PI, 0);
     ctx.fill();
-    ctx.fillRect(-8.5, -37, 17, 2.6);
+    ctx.beginPath();
+    ctx.ellipse(0, -37.5, 9.5, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(-6.6, -38.6, 13.2, 2);
+  } else {
+    ctx.fillStyle = '#5b4636';
+    ctx.beginPath();
+    ctx.arc(0, -37.8, 5.6, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.fill();
   }
-  ctx.fillStyle = shirt;
-  ctx.beginPath();
-  ctx.roundRect(-6, -28, 12, 17, 4);
-  ctx.fill();
-  ctx.strokeStyle = '#33566b';
-  ctx.lineWidth = 3.4;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-3, -11);
-  ctx.lineTo(-4, 0);
-  ctx.moveTo(3, -11);
-  ctx.lineTo(4, 0);
-  ctx.stroke();
   ctx.restore();
 }
 
-/** A bicycle leaning at rest: two wheels, frame and a basket. */
+/** A bicycle at rest: spoked wheels with hubs, a diamond frame, curved
+ * handlebars, a saddle, mudguards, and a front basket with two flowers. */
 export function bicycle(ctx, x, y, colour) {
-  ctx.strokeStyle = '#22303c';
-  ctx.lineWidth = 2.4;
-  for (const wx of [x - 16, x + 16]) {
+  const wheelY = y - 9;
+  const rearX = x - 16;
+  const frontX = x + 16;
+  // Wheels: tyre, rim, six spokes each, and a hub dot.
+  for (const wx of [rearX, frontX]) {
+    ctx.strokeStyle = '#22303c';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(wx, y - 9, 9, 0, Math.PI * 2);
+    ctx.arc(wx, wheelY, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(143, 166, 179, 0.9)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i += 1) {
+      const angle = (i / 6) * Math.PI * 2 + 0.3;
+      ctx.moveTo(wx, wheelY);
+      ctx.lineTo(wx + Math.cos(angle) * 8.4, wheelY + Math.sin(angle) * 8.4);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#22303c';
+    ctx.beginPath();
+    ctx.arc(wx, wheelY, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+    // Mudguard arc over the top of each wheel.
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(wx, wheelY, 10.6, Math.PI * 1.15, Math.PI * 1.85);
     ctx.stroke();
   }
+  // Diamond frame: down tube, top tube, seat tube, chain stays, fork.
   ctx.strokeStyle = colour;
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.7;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(x - 16, y - 9);
-  ctx.lineTo(x - 3, y - 22);
-  ctx.lineTo(x + 13, y - 21);
-  ctx.lineTo(x + 16, y - 9);
-  ctx.moveTo(x - 3, y - 22);
-  ctx.lineTo(x + 2, y - 9);
-  ctx.lineTo(x + 16, y - 9);
-  ctx.moveTo(x + 13, y - 21);
+  ctx.moveTo(rearX, wheelY);
+  ctx.lineTo(x - 3, y - 23);
+  ctx.lineTo(x + 12, y - 22);
+  ctx.lineTo(frontX, wheelY);
+  ctx.moveTo(x - 3, y - 23);
+  ctx.lineTo(x + 1, wheelY);
+  ctx.lineTo(frontX, wheelY);
+  ctx.moveTo(x + 1, wheelY);
+  ctx.lineTo(rearX, wheelY);
+  ctx.stroke();
+  // Chainring and crank at the bottom bracket.
+  ctx.fillStyle = '#8fa6b3';
+  ctx.beginPath();
+  ctx.arc(x + 1, wheelY, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#22303c';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(x + 1, wheelY);
+  ctx.lineTo(x + 4.5, wheelY + 3.5);
+  ctx.stroke();
+  // Seat post, saddle, stem and swept handlebars with grips.
+  ctx.strokeStyle = '#22303c';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(x - 3, y - 23);
+  ctx.lineTo(x - 4, y - 27);
+  ctx.moveTo(x + 12, y - 22);
   ctx.lineTo(x + 11, y - 27);
   ctx.stroke();
+  ctx.fillStyle = '#5b4636';
+  ctx.beginPath();
+  ctx.ellipse(x - 4.5, y - 28, 5, 1.9, -0.08, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#22303c';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(x + 11, y - 27);
+  ctx.quadraticCurveTo(x + 15, y - 29, x + 17, y - 26);
+  ctx.stroke();
+  // Basket on the handlebars with two flowers poking out.
   ctx.fillStyle = '#8a5a3b';
-  ctx.fillRect(x + 12, y - 26, 11, 8);
+  ctx.beginPath();
+  ctx.moveTo(x + 13, y - 26);
+  ctx.lineTo(x + 24, y - 26);
+  ctx.lineTo(x + 22.5, y - 18);
+  ctx.lineTo(x + 14.5, y - 18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + 13.6, y - 22);
+  ctx.lineTo(x + 23.4, y - 22);
+  ctx.stroke();
   ctx.fillStyle = '#e63946';
   ctx.beginPath();
-  ctx.arc(x + 16, y - 27, 2.6, 0, Math.PI * 2);
+  ctx.arc(x + 16.5, y - 27.5, 2.7, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ffd60a';
   ctx.beginPath();
-  ctx.arc(x + 20, y - 27, 2.6, 0, Math.PI * 2);
+  ctx.arc(x + 20.5, y - 27.5, 2.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2f9e44';
+  ctx.beginPath();
+  ctx.arc(x + 18.5, y - 26, 2, 0, Math.PI * 2);
   ctx.fill();
 }
