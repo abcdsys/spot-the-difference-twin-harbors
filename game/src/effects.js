@@ -1,128 +1,102 @@
-// Celebration effects for Twin Harbors: particle bursts when a difference
-// is found, expanding ripples on a miss, and floating score labels that
-// drift up and fade. Pure canvas, no assets; main.js owns the frame loop
-// and hands each effect the 2d context of the picture being drawn.
+// Transient picture-space effects: find bursts, miss ripples, score labels.
+//
+// main.js calls the spawn functions when something happens, then calls
+// drawEffects(ctx, dt) once per frame after the scene is painted. Each
+// effect ages by dt seconds and removes itself when its life runs out,
+// so effectsActive() is the only bookkeeping the caller ever needs.
 
-const BURST_COLOURS = ['#ffd60a', '#ef476f', '#2ec4b6', '#ffffff', '#ff8c69'];
-const GRAVITY = 340;
-const MAX_PARTICLES = 240;
+const SPARK_COLOURS = ['#ffd60a', '#2ec4b6', '#ff8c69', '#ffffff', '#8ce99a', '#74c0fc'];
+const GRAVITY = 340; // picture units per second squared
+const MAX_SPARKS = 240;
 
-let particles = [];
+let sparks = [];
 let ripples = [];
 let labels = [];
 
-/** One spark of a found-burst: a small rotated rectangle with drag. */
-function makeSpark(x, y, angle, speed) {
-  return {
-    x,
-    y,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed - 60,
-    size: 3 + Math.random() * 4.5,
-    rotation: Math.random() * Math.PI,
-    spin: (Math.random() - 0.5) * 14,
-    life: 0,
-    span: 0.55 + Math.random() * 0.5,
-    colour: BURST_COLOURS[Math.floor(Math.random() * BURST_COLOURS.length)],
-  };
-}
-
-/** Burst of sparks from a found difference, ringed by a quick shockwave. */
+/** A celebratory spray of sparks plus one expanding ring at (x, y). */
 export function burstAt(x, y, strength = 1) {
-  const count = Math.round(22 * strength);
-  for (let i = 0; i < count; i += 1) {
-    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.35;
-    const speed = 70 + Math.random() * 190 * strength;
-    particles.push(makeSpark(x, y, angle, speed));
+  const count = Math.round(16 * strength);
+  for (let i = 0; i < count && sparks.length < MAX_SPARKS; i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 40 + Math.random() * 130 * strength;
+    sparks.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 46,
+      age: 0,
+      life: 0.45 + Math.random() * 0.45,
+      size: 2 + Math.random() * 3.2,
+      colour: SPARK_COLOURS[i % SPARK_COLOURS.length],
+    });
   }
-  if (particles.length > MAX_PARTICLES) {
-    particles.splice(0, particles.length - MAX_PARTICLES);
-  }
-  ripples.push({ x, y, life: 0, span: 0.5, colour: 'rgba(46, 196, 182, 0.85)', width: 3.4 });
+  ripples.push({ x, y, age: 0, life: 0.42, reach: 30 * strength, colour: '#ffd60a' });
 }
 
-/** A muted grey ripple where a guess missed, so the eye can move on. */
+/** A quiet pink ring where a guess missed. */
 export function missRippleAt(x, y) {
-  ripples.push({ x, y, life: 0, span: 0.42, colour: 'rgba(255, 255, 255, 0.75)', width: 2.4 });
-  ripples.push({ x, y, life: -0.08, span: 0.42, colour: 'rgba(239, 71, 111, 0.55)', width: 2 });
+  ripples.push({ x, y, age: 0, life: 0.5, reach: 22, colour: '#ef476f' });
 }
 
-/** A rising "+100" style label that eases out as it climbs. */
+/** Floating text (score popups, combo callouts) that rises and fades. */
 export function floatLabel(x, y, text, colour = '#ffd60a') {
-  labels.push({ x, y, text, colour, life: 0, span: 1.05 });
+  labels.push({ x, y, text, colour, age: 0, life: 1.15 });
 }
 
-/** Drop every live effect; used when a new round starts. */
+/** Drop every live effect — used when a fresh round starts. */
 export function clearEffects() {
-  particles = [];
+  sparks = [];
   ripples = [];
   labels = [];
 }
 
-/** Whether anything is still animating (lets the frame loop skip work). */
+/** True while anything is still animating. */
 export function effectsActive() {
-  return particles.length > 0 || ripples.length > 0 || labels.length > 0;
+  return sparks.length > 0 || ripples.length > 0 || labels.length > 0;
 }
 
-function stepParticles(ctx, dt) {
-  particles = particles.filter((spark) => spark.life < spark.span);
-  for (const spark of particles) {
-    spark.life += dt;
-    spark.vy += GRAVITY * dt;
-    spark.vx *= 1 - 1.6 * dt;
-    spark.vy *= 1 - 0.7 * dt;
-    spark.x += spark.vx * dt;
-    spark.y += spark.vy * dt;
-    spark.rotation += spark.spin * dt;
-    const fade = 1 - spark.life / spark.span;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, fade);
-    ctx.translate(spark.x, spark.y);
-    ctx.rotate(spark.rotation);
+function ageAll(list, dt) {
+  for (const item of list) item.age += dt;
+  return list.filter((item) => item.age < item.life);
+}
+
+function drawSparks(ctx) {
+  for (const spark of sparks) {
+    const fade = 1 - spark.age / spark.life;
+    ctx.globalAlpha = fade;
     ctx.fillStyle = spark.colour;
-    ctx.fillRect(-spark.size / 2, -spark.size / 4, spark.size, spark.size / 2);
-    ctx.restore();
-  }
-}
-
-function stepRipples(ctx, dt) {
-  ripples = ripples.filter((ripple) => ripple.life < ripple.span);
-  for (const ripple of ripples) {
-    ripple.life += dt;
-    if (ripple.life < 0) continue;
-    const t = ripple.life / ripple.span;
-    const radius = 6 + t * 46;
-    ctx.save();
-    ctx.globalAlpha = (1 - t) * 0.9;
-    ctx.strokeStyle = ripple.colour;
-    ctx.lineWidth = ripple.width * (1 - t * 0.5);
     ctx.beginPath();
-    ctx.arc(ripple.x, ripple.y, radius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    ctx.arc(spark.x, spark.y, spark.size * (0.5 + fade * 0.5), 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
-function easeOutCubic(t) {
-  return 1 - Math.pow(1 - t, 3);
+function drawRipples(ctx) {
+  for (const ripple of ripples) {
+    const t = ripple.age / ripple.life;
+    const eased = 1 - (1 - t) * (1 - t);
+    ctx.globalAlpha = (1 - t) * 0.85;
+    ctx.strokeStyle = ripple.colour;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(ripple.x, ripple.y, 4 + ripple.reach * eased, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 }
 
-function stepLabels(ctx, dt) {
-  labels = labels.filter((label) => label.life < label.span);
+function drawLabels(ctx) {
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 15px system-ui, -apple-system, "Segoe UI", sans-serif';
   for (const label of labels) {
-    label.life += dt;
-    const t = label.life / label.span;
-    const rise = easeOutCubic(t) * 44;
-    const pop = 1 + 0.35 * Math.sin(Math.min(1, t * 3) * Math.PI * 0.5) * (1 - t);
+    const t = label.age / label.life;
+    const pop = t < 0.18 ? 0.7 + (t / 0.18) * 0.3 : 1;
+    ctx.globalAlpha = t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35;
     ctx.save();
-    ctx.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
-    ctx.translate(label.x, label.y - rise);
+    ctx.translate(label.x, label.y - 30 * t);
     ctx.scale(pop, pop);
-    ctx.font = 'bold 17px "Segoe UI", Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(13, 43, 51, 0.75)';
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(20, 24, 40, 0.75)';
     ctx.strokeText(label.text, 0, 0);
     ctx.fillStyle = label.colour;
     ctx.fillText(label.text, 0, 0);
@@ -130,10 +104,21 @@ function stepLabels(ctx, dt) {
   }
 }
 
-/** Advance and draw every effect on one picture for this frame. */
+/** Advance every effect by dt seconds and paint what is still alive. */
 export function drawEffects(ctx, dt) {
   if (!effectsActive()) return;
-  stepRipples(ctx, dt);
-  stepParticles(ctx, dt);
-  stepLabels(ctx, dt);
+  sparks = ageAll(sparks, dt);
+  ripples = ageAll(ripples, dt);
+  labels = ageAll(labels, dt);
+  for (const spark of sparks) {
+    spark.vy += GRAVITY * dt;
+    spark.vx *= 1 - 1.6 * dt;
+    spark.x += spark.vx * dt;
+    spark.y += spark.vy * dt;
+  }
+  ctx.save();
+  drawRipples(ctx);
+  drawSparks(ctx);
+  drawLabels(ctx);
+  ctx.restore();
 }

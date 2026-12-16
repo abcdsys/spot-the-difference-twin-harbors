@@ -100,7 +100,7 @@ function drawHintRing(ctx, diff, now) {
 
 /** The fading cross a miss leaves behind. */
 function drawMissRipple(ctx, miss, now) {
-  const age = now - miss.at;
+  const age = Math.max(0, now - miss.at);
   if (age > 520) return;
   const t = age / 520;
   ctx.save();
