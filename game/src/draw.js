@@ -33,12 +33,33 @@ export function blob(ctx, x, y, rx, ry, colour) {
   ctx.fill();
 }
 
-/** A puffy cartoon cloud made of overlapping blobs with a flat-ish base. */
+/** A puffy cartoon cloud: overlapping lobes over a flattened base, with
+ * a soft shadow lobe underneath and a bright top where the sun hits. */
 export function cloud(ctx, x, y, scale, colour) {
-  blob(ctx, x, y, 34 * scale, 15 * scale, colour);
-  blob(ctx, x - 24 * scale, y + 4 * scale, 22 * scale, 11 * scale, colour);
-  blob(ctx, x + 26 * scale, y + 4 * scale, 24 * scale, 12 * scale, colour);
-  blob(ctx, x + 2 * scale, y - 9 * scale, 22 * scale, 13 * scale, colour);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  const lobes = [
+    [0, 0, 34, 15], [-24, 4, 22, 11], [26, 4, 24, 12], [2, -9, 22, 13], [-12, -5, 16, 10],
+  ];
+  ctx.fillStyle = 'rgba(51, 86, 107, 0.14)';
+  for (const [lx, ly, rx, ry] of lobes) {
+    ctx.beginPath();
+    ctx.ellipse(lx, ly + 4, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = colour;
+  for (const [lx, ly, rx, ry] of lobes) {
+    ctx.beginPath();
+    ctx.ellipse(lx, ly, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillRect(-30, 2, 62, 9);
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.beginPath();
+  ctx.ellipse(-2, -12, 15, 6, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** The sun: layered glow, alternating long and short triangular rays,
@@ -138,65 +159,147 @@ export function moon(ctx, x, y, radius, phase) {
   ctx.stroke();
 }
 
-/** A four-point sparkle star. */
+/** A four-point sparkle star with a bright core and faint cross glow. */
 export function star(ctx, x, y, size, colour) {
+  ctx.save();
+  ctx.translate(x, y);
   ctx.fillStyle = colour;
+  ctx.globalAlpha = 0.3;
   ctx.beginPath();
-  ctx.moveTo(x, y - size);
-  ctx.quadraticCurveTo(x, y, x + size, y);
-  ctx.quadraticCurveTo(x, y, x, y + size);
-  ctx.quadraticCurveTo(x, y, x - size, y);
-  ctx.quadraticCurveTo(x, y, x, y - size);
+  ctx.ellipse(0, 0, size * 1.5, size * 0.32, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, size * 0.32, size * 1.5, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, -size);
+  ctx.quadraticCurveTo(0, 0, size, 0);
+  ctx.quadraticCurveTo(0, 0, 0, size);
+  ctx.quadraticCurveTo(0, 0, -size, 0);
+  ctx.quadraticCurveTo(0, 0, 0, -size);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath();
+  ctx.arc(0, 0, Math.max(1, size * 0.18), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
-/** A flying gull: two arcs for wings. flap shifts the wing tips. */
+/** A gull in flight: two swept wings with feather notches and a small
+ * body; flap lifts or drops the wingtips as it beats. */
 export function flyingGull(ctx, x, y, size, flap) {
+  ctx.save();
+  ctx.translate(x, y);
   ctx.strokeStyle = '#33566b';
   ctx.lineWidth = 2.4;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(x - size, y + flap);
-  ctx.quadraticCurveTo(x - size * 0.4, y - size * 0.55, x, y);
-  ctx.quadraticCurveTo(x + size * 0.4, y - size * 0.55, x + size, y + flap);
+  ctx.moveTo(-size, flap);
+  ctx.quadraticCurveTo(-size * 0.55, -size * 0.5, -size * 0.12, -size * 0.08);
+  ctx.quadraticCurveTo(-size * 0.3, -size * 0.02, -size * 0.62, flap * 0.6);
   ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(size, flap);
+  ctx.quadraticCurveTo(size * 0.55, -size * 0.5, size * 0.12, -size * 0.08);
+  ctx.quadraticCurveTo(size * 0.3, -size * 0.02, size * 0.62, flap * 0.6);
+  ctx.stroke();
+  ctx.fillStyle = '#33566b';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, size * 0.22, size * 0.13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(size * 0.2, -1);
+  ctx.lineTo(size * 0.42, 0.5);
+  ctx.lineTo(size * 0.2, 1.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
-/** A gull standing on a post: round body, head, beak and tail. */
+/** A gull standing on a post: folded wing with feather lines, a grey
+ * mantle, white head, orange beak with a red spot, and webbed feet. */
 export function standingGull(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  // Tail fan behind the body.
+  ctx.fillStyle = '#d7e3ea';
+  ctx.beginPath();
+  ctx.moveTo(-13, -3);
+  ctx.lineTo(-25, -7);
+  ctx.lineTo(-23, -1);
+  ctx.lineTo(-25, 3);
+  ctx.lineTo(-14, 3);
+  ctx.closePath();
+  ctx.fill();
+  // Body and grey mantle.
   ctx.fillStyle = '#f4f7f9';
   ctx.beginPath();
-  ctx.ellipse(x, y, 15, 10, -0.15, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 15, 10, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#b9cbd6';
+  ctx.beginPath();
+  ctx.ellipse(-2, -3.5, 12, 6.5, -0.2, Math.PI * 0.95, Math.PI * 2.05);
+  ctx.fill();
+  // Folded wing with two feather seams.
+  ctx.strokeStyle = 'rgba(51, 86, 107, 0.45)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(-11, -2);
+  ctx.quadraticCurveTo(-2, 2, 7, 0);
+  ctx.moveTo(-9, 2);
+  ctx.quadraticCurveTo(-2, 5, 6, 3.4);
+  ctx.stroke();
+  // Neck and head.
+  ctx.fillStyle = '#f4f7f9';
+  ctx.beginPath();
+  ctx.ellipse(11, -6, 5.5, 6.5, 0.3, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(x + 13, y - 9, 6.5, 0, Math.PI * 2);
+  ctx.arc(14, -10, 6.2, 0, Math.PI * 2);
   ctx.fill();
+  // Beak with the red spot gulls are known for.
   ctx.fillStyle = '#ffb703';
   ctx.beginPath();
-  ctx.moveTo(x + 19, y - 9);
-  ctx.lineTo(x + 27, y - 7);
-  ctx.lineTo(x + 19, y - 5);
+  ctx.moveTo(19.5, -11);
+  ctx.lineTo(28, -8.6);
+  ctx.lineTo(19.5, -6.4);
   ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#e63946';
+  ctx.beginPath();
+  ctx.arc(24.5, -8.8, 1.1, 0, Math.PI * 2);
+  ctx.fill();
+  // Eye with a pale ring.
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(15.5, -11.5, 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#22303c';
   ctx.beginPath();
-  ctx.arc(x + 14.5, y - 10.5, 1.4, 0, Math.PI * 2);
+  ctx.arc(15.5, -11.5, 1.3, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#ffb703';
-  ctx.lineWidth = 1.8;
+  // Legs and webbed feet gripping the post.
+  ctx.strokeStyle = '#f4a261';
+  ctx.lineWidth = 1.9;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(x - 2, y + 9);
-  ctx.lineTo(x - 2, y + 16);
-  ctx.moveTo(x + 4, y + 9);
-  ctx.lineTo(x + 4, y + 16);
+  ctx.moveTo(-2, 9);
+  ctx.lineTo(-2, 15);
+  ctx.moveTo(4, 9);
+  ctx.lineTo(4, 15);
   ctx.stroke();
-  ctx.fillStyle = '#d7e3ea';
-  ctx.beginPath();
-  ctx.moveTo(x - 14, y - 2);
-  ctx.lineTo(x - 24, y - 6);
-  ctx.lineTo(x - 15, y + 3);
-  ctx.closePath();
-  ctx.fill();
+  ctx.fillStyle = '#f4a261';
+  for (const fx of [-2, 4]) {
+    ctx.beginPath();
+    ctx.moveTo(fx - 3.4, 17.4);
+    ctx.lineTo(fx, 15.2);
+    ctx.lineTo(fx + 3.4, 17.4);
+    ctx.lineTo(fx + 1.4, 17.8);
+    ctx.lineTo(fx, 16.8);
+    ctx.lineTo(fx - 1.4, 17.8);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /** A sitting cat: haunches, chest, head with ears and whiskers, a tail
@@ -388,26 +491,65 @@ export function sailboat(ctx, x, y, scale, sailColour, hullColour, withFlag) {
   ctx.restore();
 }
 
-/** A small rowing boat with a bench and an oar. */
+/** A small rowing boat: planked hull with a rub rail, two bench seats,
+ * an oar shipped over the side, and a painter rope at the bow. */
 export function rowboat(ctx, x, y, scale, hullColour) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
+  // Hull with a slight sheer curve.
   ctx.fillStyle = hullColour;
   ctx.beginPath();
-  ctx.moveTo(-26, 0);
-  ctx.lineTo(26, 0);
-  ctx.lineTo(19, 11);
-  ctx.lineTo(-19, 11);
+  ctx.moveTo(-27, -2);
+  ctx.quadraticCurveTo(0, 2.5, 27, -2);
+  ctx.lineTo(20, 11);
+  ctx.lineTo(-20, 11);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#8a5a3b';
-  ctx.fillRect(-14, -3, 28, 4);
+  // Plank seams following the hull.
+  ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-25, 3);
+  ctx.quadraticCurveTo(0, 7, 25, 3);
+  ctx.moveTo(-22.5, 7.5);
+  ctx.quadraticCurveTo(0, 11, 22.5, 7.5);
+  ctx.stroke();
+  // Rub rail along the gunwale.
   ctx.strokeStyle = '#8a5a3b';
   ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.moveTo(6, -2);
-  ctx.lineTo(20, 8);
+  ctx.moveTo(-27, -2);
+  ctx.quadraticCurveTo(0, 2.5, 27, -2);
+  ctx.stroke();
+  // Interior shadow and two bench seats.
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0.5, 21, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#a9713f';
+  ctx.fillRect(-15, -3.4, 10, 3.2);
+  ctx.fillRect(4, -3.4, 10, 3.2);
+  // Oar: loom across the boat, blade in the water.
+  ctx.strokeStyle = '#8a5a3b';
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-6, -4);
+  ctx.lineTo(19, 7);
+  ctx.stroke();
+  ctx.fillStyle = '#a9713f';
+  ctx.beginPath();
+  ctx.ellipse(21.5, 8.6, 4.6, 2, 0.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Painter rope coiled at the bow.
+  ctx.strokeStyle = '#c9a86a';
+  ctx.lineWidth = 1.7;
+  ctx.beginPath();
+  ctx.ellipse(-19, -1.5, 4.4, 1.9, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(-19, -2.8, 3.2, 1.4, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 }
@@ -652,22 +794,40 @@ export function clockFace(ctx, x, y, radius, hour, minute) {
   ctx.restore();
 }
 
-/** A shop sign board with centred text. */
+/** A shop sign board: a painted board with a bevelled edge, corner
+ * screws, an inner pinstripe, and centred serif lettering. */
 export function signBoard(ctx, x, y, w, h, text, board, ink) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 + 1.5, -h / 2 + 2, w, h, 5);
+  ctx.fill();
   ctx.fillStyle = board;
   ctx.beginPath();
-  ctx.roundRect(x - w / 2, y - h / 2, w, h, 5);
+  ctx.roundRect(-w / 2, -h / 2, w, h, 5);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-  ctx.lineWidth = 1.6;
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect(-w / 2 + 3, -h / 2 + 2.5, w - 6, 2.4);
+  ctx.strokeStyle = ink;
+  ctx.globalAlpha = 0.65;
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.roundRect(x - w / 2 + 3, y - h / 2 + 3, w - 6, h - 6, 4);
+  ctx.roundRect(-w / 2 + 3.5, -h / 2 + 3.5, w - 7, h - 7, 3.5);
   ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  for (const [sx, sy] of [[-w / 2 + 5.5, -h / 2 + 5.5], [w / 2 - 5.5, -h / 2 + 5.5], [-w / 2 + 5.5, h / 2 - 5.5], [w / 2 - 5.5, h / 2 - 5.5]]) {
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = ink;
-  ctx.font = `bold ${Math.round(h * 0.58)}px Georgia, 'Times New Roman', serif`;
+  ctx.font = `bold ${Math.round(h * 0.56)}px Georgia, 'Times New Roman', serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x, y + 1);
+  ctx.fillText(text, 0, 1);
+  ctx.restore();
 }
 
 /** A striped café umbrella: eight alternating gores with scalloped
@@ -900,35 +1060,119 @@ export function lanternPost(ctx, x, y, lit) {
   ctx.restore();
 }
 
-/** A wooden crate with cross braces. */
+/** A wooden crate: horizontal planks with grain ticks, corner battens,
+ * a diagonal brace, and nail heads where the battens meet. */
 export function crate(ctx, x, y, size, colour) {
+  ctx.save();
+  ctx.translate(x, y - size);
   ctx.fillStyle = colour;
-  ctx.fillRect(x, y - size, size, size);
-  ctx.strokeStyle = 'rgba(91,70,54,0.85)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x + 1, y - size + 1, size - 2, size - 2);
+  ctx.fillRect(0, 0, size, size);
+  // Plank seams and a few grain strokes per plank.
+  ctx.strokeStyle = 'rgba(91, 70, 54, 0.5)';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(x + 2, y - size + 2);
-  ctx.lineTo(x + size - 2, y - 2);
-  ctx.moveTo(x + size - 2, y - size + 2);
-  ctx.lineTo(x + 2, y - 2);
+  const planks = 3;
+  for (let i = 1; i < planks; i += 1) {
+    ctx.moveTo(1, (size / planks) * i);
+    ctx.lineTo(size - 1, (size / planks) * i);
+  }
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(91, 70, 54, 0.28)';
+  ctx.beginPath();
+  for (let i = 0; i < planks; i += 1) {
+    const py = (size / planks) * i + size / (planks * 2);
+    ctx.moveTo(size * 0.14, py);
+    ctx.quadraticCurveTo(size * 0.4, py - 1.4, size * 0.62, py);
+    ctx.moveTo(size * 0.3, py + 2.2);
+    ctx.quadraticCurveTo(size * 0.55, py + 1, size * 0.84, py + 2.2);
+  }
+  ctx.stroke();
+  // Diagonal brace under the frame battens.
+  ctx.strokeStyle = 'rgba(91, 70, 54, 0.65)';
+  ctx.lineWidth = Math.max(2, size * 0.09);
+  ctx.beginPath();
+  ctx.moveTo(2, size - 2);
+  ctx.lineTo(size - 2, 2);
+  ctx.stroke();
+  // Frame battens on all four edges.
+  ctx.fillStyle = 'rgba(91, 70, 54, 0.32)';
+  const batten = Math.max(3, size * 0.13);
+  ctx.fillRect(0, 0, size, batten);
+  ctx.fillRect(0, size - batten, size, batten);
+  ctx.fillRect(0, 0, batten, size);
+  ctx.fillRect(size - batten, 0, batten, size);
+  ctx.strokeStyle = 'rgba(91, 70, 54, 0.85)';
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(0.9, 0.9, size - 1.8, size - 1.8);
+  // Nail heads at the batten corners.
+  ctx.fillStyle = '#4a3828';
+  const inset = batten / 2;
+  for (const [nx, ny] of [[inset, inset], [size - inset, inset], [inset, size - inset], [size - inset, size - inset]]) {
+    ctx.beginPath();
+    ctx.arc(nx, ny, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
-/** A barrel with metal hoops. */
+/** A barrel: bulged staves with grain lines, three iron hoops with
+ * rivets, and a lid ellipse catching the light. */
 export function barrel(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  // Staved body, widest at the middle hoop.
   ctx.fillStyle = '#a9713f';
   ctx.beginPath();
-  ctx.roundRect(x - 11, y - 30, 22, 30, 6);
+  ctx.moveTo(-10, -29);
+  ctx.quadraticCurveTo(-13.5, -15, -10.5, -1);
+  ctx.lineTo(10.5, -1);
+  ctx.quadraticCurveTo(13.5, -15, 10, -29);
+  ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = '#5b4636';
-  ctx.lineWidth = 2;
+  ctx.fillStyle = 'rgba(255,255,255,0.13)';
   ctx.beginPath();
-  ctx.moveTo(x - 11, y - 22);
-  ctx.lineTo(x + 11, y - 22);
-  ctx.moveTo(x - 11, y - 8);
-  ctx.lineTo(x + 11, y - 8);
+  ctx.moveTo(-9, -29);
+  ctx.quadraticCurveTo(-12, -15, -9.5, -1);
+  ctx.lineTo(-5.5, -1);
+  ctx.quadraticCurveTo(-7.5, -15, -5, -29);
+  ctx.closePath();
+  ctx.fill();
+  // Stave seams.
+  ctx.strokeStyle = 'rgba(91, 70, 54, 0.45)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  for (const sx of [-6, -2, 2, 6]) {
+    ctx.moveTo(sx * 0.82, -28.5);
+    ctx.quadraticCurveTo(sx * 1.18, -15, sx * 0.88, -1.5);
+  }
   ctx.stroke();
+  // Hoops with rivets.
+  for (const hy of [-25, -15, -5]) {
+    const half = hy === -15 ? 13 : 11.4;
+    ctx.fillStyle = '#4a4a52';
+    ctx.fillRect(-half, hy - 1.8, half * 2, 3.6);
+    ctx.fillStyle = '#8fa6b3';
+    for (const rx of [-half + 2.5, 0, half - 2.5]) {
+      ctx.beginPath();
+      ctx.arc(rx, hy, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // Lid.
+  ctx.fillStyle = '#c08d5a';
+  ctx.beginPath();
+  ctx.ellipse(0, -29, 10.5, 2.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(91, 70, 54, 0.6)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.ellipse(0, -29, 10.5, 2.8, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-7, -29.8);
+  ctx.lineTo(7, -28.2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** A coiled rope: three stacked ellipses. */
@@ -1131,37 +1375,84 @@ export function stringLights(ctx, x0, y0, x1, y1, darkIndex) {
   }
 }
 
-/** A pile of round fruit in a crate. count is how many fruits show. */
+/** A crate of round fruit: shaded spheres with a leaf and stem each,
+ * stacked in a pyramid. count is how many fruits show (up to six). */
 export function fruitPile(ctx, x, y, colour, count) {
   crate(ctx, x - 24, y + 16, 48, '#a9713f');
   const spots = [
     [-14, 0], [0, -2], [14, 0], [-7, -10], [7, -10], [0, -18],
   ];
-  ctx.fillStyle = colour;
   for (let i = 0; i < Math.min(count, spots.length); i += 1) {
+    const fx = x + spots[i][0];
+    const fy = y + spots[i][1];
+    // Sphere shading: lit upper-left, darker lower-right.
+    const shade = ctx.createRadialGradient(fx - 3, fy - 3.5, 1.5, fx, fy, 8.5);
+    shade.addColorStop(0, '#ffffff');
+    shade.addColorStop(0.25, colour);
+    shade.addColorStop(1, colour);
+    ctx.fillStyle = shade;
     ctx.beginPath();
-    ctx.arc(x + spots[i][0], y + spots[i][1], 8, 0, Math.PI * 2);
+    ctx.arc(fx, fy, 8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillStyle = 'rgba(0,0,0,0.13)';
     ctx.beginPath();
-    ctx.arc(x + spots[i][0] - 2.5, y + spots[i][1] - 2.5, 2.4, 0, Math.PI * 2);
+    ctx.arc(fx, fy, 8, 0.5, Math.PI * 0.95);
+    ctx.lineTo(fx, fy);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = colour;
+    // Stem and leaf.
+    ctx.strokeStyle = '#5b4636';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(fx, fy - 7.4);
+    ctx.quadraticCurveTo(fx + 1, fy - 9.4, fx + 2.4, fy - 10.4);
+    ctx.stroke();
+    ctx.fillStyle = '#2f9e44';
+    ctx.beginPath();
+    ctx.ellipse(fx + 4.4, fy - 9.6, 3.2, 1.7, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Specular dot.
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.beginPath();
+    ctx.arc(fx - 2.8, fy - 3, 1.9, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
-/** Rising steam curls over a hot pot. phase animates the curls. */
+/** Rising steam over a hot pot: three curling wisps that sway and thin
+ * as they climb, plus a soft cloud where they gather. phase animates. */
 export function steam(ctx, x, y, phase) {
-  ctx.strokeStyle = 'rgba(240,246,250,0.85)';
-  ctx.lineWidth = 3;
+  ctx.save();
+  ctx.translate(x, y);
   ctx.lineCap = 'round';
   for (let i = 0; i < 3; i += 1) {
-    const sway = Math.sin(phase * Math.PI * 2 + i * 2.1) * 4;
-    ctx.beginPath();
-    ctx.moveTo(x - 10 + i * 10, y);
-    ctx.bezierCurveTo(x - 14 + i * 10 + sway, y - 12, x - 6 + i * 10 - sway, y - 22, x - 10 + i * 10 + sway, y - 34);
-    ctx.stroke();
+    const baseX = -10 + i * 10;
+    const sway = Math.sin(phase * Math.PI * 2 + i * 2.1) * 4.5;
+    const drift = Math.cos(phase * Math.PI * 2 + i * 1.3) * 2.5;
+    // Two passes: a wide faint stroke under a narrower brighter one.
+    for (const [width, alpha] of [[5.5, 0.22], [2.8, 0.8]]) {
+      ctx.strokeStyle = `rgba(240, 246, 250, ${alpha})`;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(baseX, 0);
+      ctx.bezierCurveTo(
+        baseX - 5 + sway, -11,
+        baseX + 5 - sway, -21,
+        baseX + sway * 0.6 + drift, -33,
+      );
+      ctx.stroke();
+    }
   }
+  // Gathering cloud at the top of the wisps.
+  const puff = 0.75 + 0.25 * Math.sin(phase * Math.PI * 2);
+  ctx.fillStyle = 'rgba(240, 246, 250, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(2, -37, 13 * puff, 5 * puff, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(-6, -34, 8 * puff, 3.6 * puff, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** A standing figure with arms, shoes and an optional hat. The fisher on
