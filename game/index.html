@@ -7,60 +7,62 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="topbar">
-  <h1>Twin Harbors</h1>
-  <p class="tagline">Spot the difference across three harbors, markets and lakesides.</p>
+<header>
+  <h1>⚓ Twin Harbors</h1>
+  <p class="tagline">Spot the difference across three hand-drawn harbors. Chain finds for streak bonuses!</p>
 </header>
 
-<section class="controls" aria-label="Game controls">
-  <label>
-    Scene
-    <select id="scene-select"></select>
+<section class="controls">
+  <div class="scene-picker" role="group" aria-label="Scene">
+    <button type="button" data-scene="harbor">🌅 Harbor at Dawn</button>
+    <button type="button" data-scene="market">🏮 Night Market</button>
+    <button type="button" data-scene="lake">🏕️ Lakeside Picnic</button>
+  </div>
+  <label class="difficulty-label">Difficulty
+    <select id="difficulty">
+      <option value="easy">Easy · 5 differences · 3 hints</option>
+      <option value="normal" selected>Normal · 8 differences · 2 hints</option>
+      <option value="hard">Hard · 11 differences · 1 hint</option>
+      <option value="expert">Expert · 14 differences · 1 hint · tighter clicks</option>
+    </select>
   </label>
-  <label>
-    Difficulty
-    <select id="difficulty-select"></select>
-  </label>
-  <button id="new-game" type="button">New game</button>
-  <button id="hint-btn" type="button">Hint</button>
-  <button id="mute-btn" type="button" aria-pressed="false">Sound: on</button>
+  <button type="button" id="new-game">↻ New game</button>
+  <button type="button" id="hint">💡 Hint</button>
+  <button type="button" id="mute">🔊 Sound on</button>
 </section>
 
 <section class="hud" aria-label="Score">
-  <div class="hud-item"><span>Score</span><strong id="hud-score">0</strong></div>
-  <div class="hud-item"><span>Time</span><strong id="hud-time">0:00</strong></div>
-  <div class="hud-item"><span>Streak</span><strong id="hud-streak">—</strong></div>
-  <div class="hud-item"><span>Found</span><strong id="hud-found">0/0</strong></div>
-  <div class="hud-item"><span>Hints</span><strong id="hud-hints">0</strong></div>
+  <div><span class="hud-label">Score</span><span id="hud-score">0</span></div>
+  <div><span class="hud-label">Time</span><span id="hud-time">0:00</span></div>
+  <div><span class="hud-label">Streak</span><span id="hud-streak">—</span></div>
+  <div><span class="hud-label">Found</span><span id="hud-found">0/8</span></div>
+  <div><span class="hud-label">Hints left</span><span id="hud-hints">2</span></div>
 </section>
 
-<p id="message" class="message" role="status">Loading…</p>
+<p id="message" role="status"></p>
 
 <main class="boards">
-  <figure class="board">
-    <canvas id="canvas-left" width="960" height="600"></canvas>
+  <figure>
     <figcaption>Original</figcaption>
+    <canvas id="canvas-left" width="960" height="600"></canvas>
   </figure>
-  <figure class="board">
-    <canvas id="canvas-right" width="960" height="600"></canvas>
+  <figure>
     <figcaption>Altered</figcaption>
+    <canvas id="canvas-right" width="960" height="600"></canvas>
   </figure>
 </main>
 
-<div id="win-overlay" class="overlay" hidden>
-  <div class="overlay-card">
-    <h2>Round complete!</h2>
-    <div id="win-stats" class="win-stats"></div>
-    <button id="play-again" type="button">Play again</button>
+<div id="win-overlay" hidden>
+  <div class="win-card">
+    <h2>🎉 You found them all!</h2>
+    <p id="win-stats"></p>
+    <button type="button" id="play-again">Play again</button>
   </div>
 </div>
 
-<footer class="howto">
-  <h2>How to play</h2>
-  <p>Compare the two pictures and click a spot that differs — on either picture.
-  Each find scores 100 points. Finds chained within 6 seconds build a streak
-  bonus (+20, +40, … up to +100). A miss costs 25 points and breaks the streak.
-  Hints circle one remaining difference. Find them all to finish the round.</p>
+<footer>
+  <p>How to play: compare the two pictures and click a difference on either one. Each find scores 100;
+  finds chained within 6 seconds add streak bonuses up to +100. A miss costs 25 and resets the streak.</p>
 </footer>
 
 <script type="module" src="src/main.js"></script>

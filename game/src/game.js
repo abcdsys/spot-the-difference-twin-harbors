@@ -1,7 +1,4 @@
-// Twin Harbors engine: pure round logic with no DOM access, so the same
-// module runs in the browser page and in the Node test script.
-
-export const WORLD = { width: 960, height: 600 };
+// Twin Harbors game engine: pure logic, no DOM, so it can be unit-tested in Node.
 
 export const DIFFICULTIES = {
   easy: { key: 'easy', label: 'Easy', count: 5, hints: 3, radius: 1.15 },
@@ -10,64 +7,68 @@ export const DIFFICULTIES = {
   expert: { key: 'expert', label: 'Expert', count: 14, hints: 1, radius: 0.8 },
 };
 
-export const BASE_POINTS = 100;
+export const FIND_POINTS = 100;
 export const MISS_PENALTY = 25;
-export const STREAK_WINDOW_MS = 6000;
 export const STREAK_STEP = 20;
-export const STREAK_BONUS_CAP = 100;
+export const STREAK_CAP = 100;
+export const STREAK_WINDOW_MS = 6000;
+/** A miss within this multiple of a hit radius counts as a near miss ("so close"). */
+export const NEAR_MISS_FACTOR = 2;
 
-// Fisher-Yates shuffle driven by the caller's rng (Math.random in the page,
-// a seeded rng in tests and screenshot staging).
+/** Bonus for a find that extends the streak to `streak` (1 = first find, no bonus). */
+export function streakBonus(streak) {
+  if (streak <= 1) return 0;
+  return Math.min(STREAK_CAP, (streak - 1) * STREAK_STEP);
+}
+
+/** Fisher-Yates shuffle copy using the given rng (returns [0,1)). */
 export function shuffled(items, rng) {
-  const out = items.slice();
-  for (let i = out.length - 1; i > 0; i--) {
+  const a = items.slice();
+  for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
+    [a[i], a[j]] = [a[j], a[i]];
   }
-  return out;
+  return a;
 }
 
-// Deal a round: pick `count` differences from the scene's pool.
-export function dealTargets(scene, difficulty, rng) {
-  const pool = shuffled(scene.differences, rng);
-  return pool.slice(0, Math.min(difficulty.count, pool.length));
-}
-
-export function createGame(scene, difficultyKey, rng, nowMs) {
-  const difficulty = DIFFICULTIES[difficultyKey] || DIFFICULTIES.normal;
-  const random = rng || Math.random;
+/**
+ * Start a round: deal `difficulty.count` differences from the scene's pool.
+ * scene: { key, name, differences: [{id,x,y,r,label}], draw(ctx, alteredIds) }
+ */
+export function createRound(scene, difficultyKey, rng = Math.random, now = 0) {
+  const difficulty = DIFFICULTIES[difficultyKey];
+  if (!difficulty) throw new Error(`unknown difficulty: ${difficultyKey}`);
+  const dealt = shuffled(scene.differences, rng).slice(0, difficulty.count);
   return {
     scene,
     difficulty,
-    targets: dealTargets(scene, difficulty, random),
+    dealt,
+    dealtIds: new Set(dealt.map((d) => d.id)),
     found: new Set(),
     score: 0,
-    chain: 0,
+    streak: 0,
     bestStreak: 0,
-    clicks: 0,
-    hintsLeft: difficulty.hints,
-    startedAt: nowMs || 0,
     lastFindAt: null,
+    clicks: 0,
+    finds: 0,
+    hintsLeft: difficulty.hints,
+    startedAt: now,
     finishedAt: null,
+    won: false,
   };
 }
 
-export function isFinished(game) {
-  return game.found.size >= game.targets.length;
+export function isWon(state) {
+  return state.found.size === state.dealt.length;
 }
 
-export function remaining(game) {
-  return game.targets.filter((d) => !game.found.has(d.id));
-}
-
-// The nearest unfound target whose hit circle covers (x, y), or null.
-export function targetAt(game, x, y) {
+/** The dealt difference whose (scaled) hit circle contains (x,y), nearest first, or null. */
+export function hitTest(state, x, y) {
   let best = null;
   let bestDist = Infinity;
-  for (const d of game.targets) {
-    if (game.found.has(d.id)) continue;
+  for (const d of state.dealt) {
     const dist = Math.hypot(x - d.x, y - d.y);
-    if (dist <= d.r * game.difficulty.radius && dist < bestDist) {
+    if (dist <= d.r * state.difficulty.radius && dist < bestDist) {
       best = d;
       bestDist = dist;
     }
@@ -75,96 +76,72 @@ export function targetAt(game, x, y) {
   return best;
 }
 
-// True when (x, y) lands on an already-found target (a wasted click that
-// should not count as a miss).
-export function foundAt(game, x, y) {
-  for (const d of game.targets) {
-    if (!game.found.has(d.id)) continue;
-    if (Math.hypot(x - d.x, y - d.y) <= d.r * game.difficulty.radius) return d;
+/**
+ * Register a click at logical (x, y) at time `now` (ms).
+ * Returns { result: 'find'|'miss'|'already'|'ignored', diff?, gained?, bonus? }.
+ */
+export function click(state, x, y, now) {
+  if (state.won) return { result: 'ignored' };
+  const diff = hitTest(state, x, y);
+  if (diff && state.found.has(diff.id)) {
+    return { result: 'already', diff };
   }
-  return null;
-}
-
-// How close a miss came: the nearest unfound target within 1.6x its hit
-// radius, so the page can say "you're warm" instead of a flat miss.
-export function nearMiss(game, x, y) {
-  let best = null;
-  let bestDist = Infinity;
-  for (const d of game.targets) {
-    if (game.found.has(d.id)) continue;
-    const dist = Math.hypot(x - d.x, y - d.y);
-    if (dist <= d.r * game.difficulty.radius * 1.6 && dist < bestDist) {
-      best = d;
-      bestDist = dist;
+  state.clicks++;
+  if (!diff) {
+    state.score = Math.max(0, state.score - MISS_PENALTY);
+    state.streak = 0;
+    state.lastFindAt = null;
+    // Near-miss feedback: the click landed just outside an unfound difference's
+    // hit circle (within twice its radius), so the UI can say "so close".
+    let nearDiff = null;
+    let nearDist = Infinity;
+    for (const d of state.dealt) {
+      if (state.found.has(d.id)) continue;
+      const dist = Math.hypot(x - d.x, y - d.y);
+      if (dist <= d.r * state.difficulty.radius * NEAR_MISS_FACTOR && dist < nearDist) {
+        nearDiff = d;
+        nearDist = dist;
+      }
     }
+    return { result: 'miss', gained: -MISS_PENALTY, near: nearDiff !== null, nearDiff };
   }
-  return best;
-}
-
-// Register a guess. Returns { result, diff, points, bonus, close } where
-// result is 'hit', 'miss', 'already' or 'done'; close marks a warm miss.
-export function guess(game, x, y, nowMs) {
-  if (isFinished(game)) return { result: 'done', diff: null, points: 0, bonus: 0, close: false };
-  const already = foundAt(game, x, y);
-  if (already) return { result: 'already', diff: already, points: 0, bonus: 0, close: false };
-
-  game.clicks += 1;
-  const hit = targetAt(game, x, y);
-  if (!hit) {
-    game.score = Math.max(0, game.score - MISS_PENALTY);
-    game.chain = 0;
-    return { result: 'miss', diff: null, points: -MISS_PENALTY, bonus: 0, close: nearMiss(game, x, y) !== null };
+  const chained = state.lastFindAt !== null && now - state.lastFindAt <= STREAK_WINDOW_MS;
+  state.streak = chained ? state.streak + 1 : 1;
+  state.bestStreak = Math.max(state.bestStreak, state.streak);
+  state.lastFindAt = now;
+  const bonus = streakBonus(state.streak);
+  const gained = FIND_POINTS + bonus;
+  state.score += gained;
+  state.finds++;
+  state.found.add(diff.id);
+  if (isWon(state)) {
+    state.won = true;
+    state.finishedAt = now;
   }
-
-  const chained = game.lastFindAt !== null && nowMs - game.lastFindAt <= STREAK_WINDOW_MS;
-  game.chain = chained ? game.chain + 1 : 1;
-  game.bestStreak = Math.max(game.bestStreak, game.chain);
-  const bonus = Math.min(STREAK_BONUS_CAP, (game.chain - 1) * STREAK_STEP);
-  const points = BASE_POINTS + bonus;
-  game.score += points;
-  game.found.add(hit.id);
-  game.lastFindAt = nowMs;
-  if (isFinished(game)) game.finishedAt = nowMs;
-  return { result: 'hit', diff: hit, points, bonus, close: false };
+  return { result: 'find', diff, gained, bonus, streak: state.streak };
 }
 
-// Spend a hint: returns one unfound target to highlight, or null when no
-// hints remain or the round is over.
-export function useHint(game, rng) {
-  if (isFinished(game) || game.hintsLeft <= 0) return null;
-  const left = remaining(game);
-  if (left.length === 0) return null;
-  game.hintsLeft -= 1;
-  const random = rng || Math.random;
-  return left[Math.floor(random() * left.length)];
+/** Spend a hint: returns one unfound dealt difference, or null when none left / none unfound. */
+export function useHint(state, rng = Math.random) {
+  if (state.won || state.hintsLeft <= 0) return null;
+  const unfound = state.dealt.filter((d) => !state.found.has(d.id));
+  if (unfound.length === 0) return null;
+  state.hintsLeft--;
+  return unfound[Math.floor(rng() * unfound.length)];
 }
 
-export function accuracy(game) {
-  if (game.clicks === 0) return 1;
-  return game.found.size / game.clicks;
+/** Accuracy as finds / counted clicks (0 when no clicks yet). */
+export function accuracy(state) {
+  return state.clicks === 0 ? 0 : state.finds / state.clicks;
 }
 
-export function elapsedMs(game, nowMs) {
-  const end = game.finishedAt !== null ? game.finishedAt : nowMs;
-  return Math.max(0, end - game.startedAt);
+export function elapsedMs(state, now) {
+  return (state.finishedAt ?? now) - state.startedAt;
 }
 
 export function formatTime(ms) {
-  const totalSeconds = Math.floor(ms / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${String(seconds).padStart(2, '0')}`;
-}
-
-export function summary(game, nowMs) {
-  return {
-    score: game.score,
-    timeMs: elapsedMs(game, nowMs),
-    timeText: formatTime(elapsedMs(game, nowMs)),
-    bestStreak: game.bestStreak,
-    accuracy: accuracy(game),
-    found: game.found.size,
-    total: game.targets.length,
-    clicks: game.clicks,
-  };
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
 }

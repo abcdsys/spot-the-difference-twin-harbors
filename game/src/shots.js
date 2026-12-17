@@ -1,53 +1,50 @@
-// Twin Harbors screenshot staging: ?shot=lake|play|market|end builds a
-// deterministic mid-game state so the entry screenshots look like real play.
+// Deterministic screenshot staging via ?shot=lake|play|market|end.
+// Each stage builds a fixed round (seeded deal, fixed clock) so renders are stable.
+import { createRound, click } from './game.js';
+import { mulberry32 } from './draw.js';
+import { scene as harbor } from './scene-harbor.js';
+import { scene as market } from './scene-market.js';
+import { scene as lake } from './scene-lake.js';
 
-import { createGame, guess, useHint } from './game.js';
-import { makeRng } from './draw.js';
+export const SHOT_NAMES = ['lake', 'play', 'market', 'end'];
 
-// Fixed seeds keep every staged frame identical across loads.
-const STAGES = {
-  lake: { sceneId: 'lake', difficulty: 'normal', seed: 20261217, finds: 3, hint: false, finish: false },
-  play: { sceneId: 'harbor', difficulty: 'hard', seed: 1123, finds: 5, hint: true, finish: false },
-  market: { sceneId: 'market', difficulty: 'normal', seed: 777, finds: 4, hint: false, finish: false },
-  end: { sceneId: 'harbor', difficulty: 'normal', seed: 4242, finds: 99, hint: false, finish: true },
-};
-
-export function shotName(search) {
-  const params = new URLSearchParams(search || '');
-  const name = params.get('shot');
-  return name && Object.hasOwn(STAGES, name) ? name : null;
+export function shotFromUrl(search) {
+  const name = new URLSearchParams(search).get('shot');
+  return SHOT_NAMES.includes(name) ? name : null;
 }
 
-// Build the staged game for a shot name. `scenesById` maps scene id to scene.
-// Returns { game, hintDiff, frozenElapsedMs } or null when the shot is unknown.
-export function stageShot(name, scenesById) {
-  const stage = STAGES[name];
-  if (!stage) return null;
-  const scene = scenesById[stage.sceneId];
-  if (!scene) return null;
-
-  const rng = makeRng(stage.seed);
-  const start = 1_000_000;
-  const game = createGame(scene, stage.difficulty, rng, start);
-
-  // Play a scripted sequence: chained finds (for a visible streak), one miss
-  // in the play shot, then the rest of the finds.
-  let t = start;
-  const targets = game.targets.slice();
-  const findCount = Math.min(stage.finds, targets.length);
-  for (let i = 0; i < findCount; i++) {
-    t += i === 0 ? 4200 : 2600;
-    guess(game, targets[i].x, targets[i].y, t);
-    if (name === 'play' && i === 2) {
-      t += 1500;
-      guess(game, 480, 120, t); // a deliberate miss high in the sky
-    }
+/** Click the centers of the first n dealt differences at fixed times. */
+function preFind(state, n, startAt, stepMs) {
+  for (let i = 0; i < n && i < state.dealt.length; i++) {
+    const d = state.dealt[i];
+    click(state, d.x, d.y, startAt + i * stepMs);
   }
+}
 
-  let hintDiff = null;
-  if (stage.hint) hintDiff = useHint(game, rng);
-
-  const frozenElapsedMs = stage.finish ? 75400 : 48200;
-  if (stage.finish) game.finishedAt = start + frozenElapsedMs;
-  return { game, hintDiff, frozenElapsedMs };
+/**
+ * Build a staged round for a screenshot.
+ * Returns { state, hintDiff, frozenNow, message }.
+ */
+export function stageShot(name) {
+  if (name === 'lake') {
+    const state = createRound(lake, 'normal', mulberry32(20261217), 0);
+    preFind(state, 3, 4000, 3000);
+    return { state, hintDiff: null, frozenNow: 47000, message: 'Found 3 of 8 — keep looking!' };
+  }
+  if (name === 'play') {
+    const state = createRound(harbor, 'hard', mulberry32(777), 0);
+    preFind(state, 4, 3000, 2500);
+    const hintDiff = state.dealt.find((d) => !state.found.has(d.id)) ?? null;
+    if (hintDiff) state.hintsLeft = Math.max(0, state.hintsLeft - 1);
+    return { state, hintDiff, frozenNow: 38000, message: 'Streak x4! Hint ring shows one more.' };
+  }
+  if (name === 'market') {
+    const state = createRound(market, 'normal', mulberry32(4242), 0);
+    preFind(state, 2, 5000, 4000);
+    return { state, hintDiff: null, frozenNow: 29000, message: 'Found 2 of 8 — the night market hides more.' };
+  }
+  // end: a completed harbor round with a clean win
+  const state = createRound(harbor, 'normal', mulberry32(99), 0);
+  preFind(state, state.dealt.length, 4000, 2600);
+  return { state, hintDiff: null, frozenNow: state.finishedAt ?? 75000, message: 'All differences found!' };
 }

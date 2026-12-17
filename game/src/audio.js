@@ -1,15 +1,58 @@
-// Twin Harbors sound effects: tiny WebAudio beeps, no audio assets.
-// The mute choice persists in localStorage under a namespaced key.
+// Tiny WebAudio beeps for Twin Harbors. Mute state persists in localStorage.
 
 const MUTE_KEY = 'twin-harbors-muted';
 
-let audioCtx = null;
+let ctx = null;
 let muted = false;
-
 try {
   muted = typeof localStorage !== 'undefined' && localStorage.getItem(MUTE_KEY) === '1';
 } catch {
   muted = false;
+}
+
+function ensureCtx() {
+  if (ctx) return ctx;
+  const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+  if (!AC) return null;
+  ctx = new AC();
+  return ctx;
+}
+
+function tone(freq, durMs, { type = 'sine', gain = 0.16, delay = 0, slideTo = null } = {}) {
+  if (muted) return;
+  const ac = ensureCtx();
+  if (!ac) return;
+  if (ac.state === 'suspended') ac.resume();
+  const t0 = ac.currentTime + delay / 1000;
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + durMs / 1000);
+  g.gain.setValueAtTime(gain, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + durMs / 1000);
+  osc.connect(g).connect(ac.destination);
+  osc.start(t0);
+  osc.stop(t0 + durMs / 1000 + 0.02);
+}
+
+export function playFind(streak = 1) {
+  const base = 660 + Math.min(streak, 8) * 40;
+  tone(base, 140, { type: 'triangle', gain: 0.2 });
+  tone(base * 1.5, 180, { type: 'triangle', gain: 0.14, delay: 60 });
+}
+
+export function playMiss() {
+  tone(180, 220, { type: 'sawtooth', gain: 0.08, slideTo: 110 });
+}
+
+export function playHint() {
+  tone(880, 120, { type: 'sine', gain: 0.14 });
+  tone(1174, 160, { type: 'sine', gain: 0.12, delay: 90 });
+}
+
+export function playWin() {
+  [523, 659, 784, 1046].forEach((f, i) => tone(f, 260, { type: 'triangle', gain: 0.16, delay: i * 110 }));
 }
 
 export function isMuted() {
@@ -21,66 +64,7 @@ export function setMuted(value) {
   try {
     localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
   } catch {
-    // Storage may be unavailable (private mode); the toggle still works.
+    // storage unavailable; mute still applies for this session
   }
   return muted;
-}
-
-function context() {
-  if (typeof window === 'undefined') return null;
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return null;
-  if (!audioCtx) audioCtx = new AC();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  return audioCtx;
-}
-
-// One oscillator note with a short decay envelope.
-function tone(freq, startAt, duration, type, gainPeak) {
-  const ctx = context();
-  if (!ctx) return;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type || 'sine';
-  osc.frequency.setValueAtTime(freq, startAt);
-  gain.gain.setValueAtTime(0.0001, startAt);
-  gain.gain.exponentialRampToValueAtTime(gainPeak || 0.16, startAt + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(startAt);
-  osc.stop(startAt + duration + 0.05);
-}
-
-function now() {
-  const ctx = context();
-  return ctx ? ctx.currentTime : 0;
-}
-
-export function playFind() {
-  if (muted) return;
-  const t = now();
-  tone(880, t, 0.12, 'sine', 0.16);
-  tone(1318, t + 0.07, 0.16, 'sine', 0.14);
-}
-
-export function playMiss() {
-  if (muted) return;
-  const t = now();
-  tone(196, t, 0.18, 'triangle', 0.18);
-  tone(147, t + 0.08, 0.2, 'triangle', 0.14);
-}
-
-export function playHint() {
-  if (muted) return;
-  const t = now();
-  tone(659, t, 0.1, 'sine', 0.12);
-  tone(988, t + 0.09, 0.14, 'sine', 0.12);
-}
-
-export function playWin() {
-  if (muted) return;
-  const t = now();
-  const notes = [523, 659, 784, 1046, 1318];
-  notes.forEach((freq, i) => tone(freq, t + i * 0.11, 0.22, 'sine', 0.15));
 }

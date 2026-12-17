@@ -1,244 +1,188 @@
-// Scene: Lakeside Picnic. draw(ctx, active) renders the scene; every id in
-// `active` renders its altered variant instead of the original detail.
-
-import {
-  circle, cloud, curve, ellipse, gull, line, makeRng, pine, poly, rect,
-  roundRect, sparkles, tri, vGradient,
-} from './draw.js';
+// Scene: Lakeside Picnic. 18 differences in a 960x600 logical space.
+import { W, H, rect, rrect, circle, ellipse, line, poly, skyRect, cloud, pine, sparkles, waves } from './draw.js';
 
 export const differences = [
-  { id: 'lake-snowcap', x: 380, y: 152, r: 34, label: 'Snow cap' },
-  { id: 'lake-cloud-east', x: 705, y: 82, r: 32, label: 'East cloud' },
-  { id: 'lake-sun-rays', x: 122, y: 92, r: 32, label: 'Sun rays' },
-  { id: 'lake-pine-west', x: 92, y: 335, r: 29, label: 'West pine' },
-  { id: 'lake-pine-east', x: 882, y: 325, r: 29, label: 'East pine' },
-  { id: 'lake-tent-color', x: 762, y: 478, r: 34, label: 'Tent color' },
-  { id: 'lake-tent-flag', x: 762, y: 416, r: 23, label: 'Tent flag' },
-  { id: 'lake-basket', x: 432, y: 518, r: 25, label: 'Picnic basket' },
-  { id: 'lake-blanket', x: 522, y: 532, r: 29, label: 'Blanket' },
-  { id: 'lake-ducks', x: 622, y: 452, r: 27, label: 'Ducks' },
-  { id: 'lake-boat-oar', x: 252, y: 422, r: 27, label: 'Boat oar' },
-  { id: 'lake-reflection', x: 380, y: 435, r: 36, label: 'Mountain reflection' },
-  { id: 'lake-flowers', x: 152, y: 548, r: 27, label: 'Flowers' },
-  { id: 'lake-butterfly', x: 562, y: 302, r: 23, label: 'Butterfly' },
-  { id: 'lake-fish', x: 702, y: 502, r: 25, label: 'Jumping fish' },
-  { id: 'lake-campfire', x: 838, y: 532, r: 27, label: 'Campfire' },
-  { id: 'lake-cloud-reflection', x: 705, y: 392, r: 27, label: 'Cloud reflection' },
-  { id: 'lake-bird', x: 522, y: 122, r: 25, label: 'Bird' },
+  { id: 'lake-snowcap', x: 300, y: 120, r: 42, label: 'snow cap missing' },
+  { id: 'lake-cloud', x: 650, y: 90, r: 38, label: 'cloud missing' },
+  { id: 'lake-duck', x: 520, y: 400, r: 30, label: 'duck missing' },
+  { id: 'lake-boat', x: 700, y: 380, r: 38, label: 'rowboat missing' },
+  { id: 'lake-tent', x: 150, y: 500, r: 40, label: 'tent color' },
+  { id: 'lake-blanket', x: 420, y: 520, r: 38, label: 'blanket pattern missing' },
+  { id: 'lake-basket', x: 500, y: 540, r: 28, label: 'picnic basket missing' },
+  { id: 'lake-pine-tall', x: 80, y: 320, r: 34, label: 'pine top missing' },
+  { id: 'lake-pines', x: 860, y: 330, r: 34, label: 'one pine missing' },
+  { id: 'lake-reflection', x: 300, y: 360, r: 36, label: 'mountain reflection missing' },
+  { id: 'lake-sun', x: 850, y: 110, r: 34, label: 'sun behind a cloud' },
+  { id: 'lake-bird', x: 450, y: 150, r: 26, label: 'bird missing' },
+  { id: 'lake-flowers', x: 250, y: 560, r: 26, label: 'flowers missing' },
+  { id: 'lake-rock', x: 620, y: 500, r: 28, label: 'shore rock missing' },
+  { id: 'lake-fish', x: 380, y: 430, r: 26, label: 'jumping fish missing' },
+  { id: 'lake-flag', x: 150, y: 430, r: 26, label: 'tent flag missing' },
+  { id: 'lake-cloud-small', x: 120, y: 80, r: 28, label: 'small cloud missing' },
+  { id: 'lake-lily', x: 760, y: 450, r: 26, label: 'lily pads missing' },
 ];
 
-const on = (active, id) => active.has(id);
-
-function drawSky(ctx, active) {
-  rect(ctx, 0, 0, 960, 345, vGradient(ctx, 0, 345, [
-    [0, '#8ec9e8'], [0.6, '#c3e4f5'], [1, '#e8f6fc'],
-  ]));
-  // Sun with optional rays.
-  if (on(active, 'lake-sun-rays')) {
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4 + 0.2;
-      line(ctx, 122 + Math.cos(a) * 38, 92 + Math.sin(a) * 38,
-        122 + Math.cos(a) * 54, 92 + Math.sin(a) * 54, '#f7b731', 5);
+export function draw(ctx, alt) {
+  // Sky
+  skyRect(ctx, 0, 300, [[0, '#7ec8e3'], [0.6, '#a8dcf0'], [1, '#d8f2fb']]);
+  // Sun
+  const sunG = ctx.createRadialGradient(850, 110, 8, 850, 110, 100);
+  sunG.addColorStop(0, 'rgba(255,230,150,0.8)');
+  sunG.addColorStop(1, 'rgba(255,230,150,0)');
+  ctx.fillStyle = sunG;
+  ctx.beginPath();
+  ctx.arc(850, 110, 100, 0, Math.PI * 2);
+  ctx.fill();
+  circle(ctx, 850, 110, 28, '#ffd76e');
+  circle(ctx, 850, 110, 21, '#ffeeb0');
+  if (alt.has('lake-sun')) cloud(ctx, 846, 108, 52, '#f2f7fa');
+  // Clouds
+  if (!alt.has('lake-cloud')) cloud(ctx, 650, 90, 56);
+  if (!alt.has('lake-cloud-small')) cloud(ctx, 120, 80, 34);
+  cloud(ctx, 520, 60, 30);
+  // Bird
+  if (!alt.has('lake-bird')) {
+    ellipse(ctx, 450, 150, 10, 6, '#2c3e50');
+    circle(ctx, 459, 146, 4.5, '#2c3e50');
+    poly(ctx, [[463, 146], [470, 148], [463, 150]], '#f39c12');
+    ctx.strokeStyle = '#2c3e50';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(442, 142, 9, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+  }
+  // Far hills
+  poly(ctx, [[0, 300], [0, 250], [140, 215], [280, 250], [280, 300]], '#8fb8d8');
+  poly(ctx, [[620, 300], [700, 235], [840, 255], [960, 225], [960, 300]], '#8fb8d8');
+  // Main mountain
+  poly(ctx, [[120, 300], [300, 92], [480, 300]], '#5d84a6');
+  poly(ctx, [[300, 92], [480, 300], [360, 300]], '#4a6f8f');
+  if (!alt.has('lake-snowcap')) {
+    poly(ctx, [[262, 140], [300, 92], [338, 140], [322, 130], [308, 146], [296, 128], [282, 144]], '#ffffff');
+  }
+  // Tree line at mountain base
+  for (let i = 0; i < 7; i++) {
+    pine(ctx, 140 + i * 52, 306, 44 + (i % 3) * 8, '#2e7d4f');
+  }
+  // Lake
+  skyRect(ctx, 300, 475, [[0, '#9fd4ec'], [0.5, '#6db3d8'], [1, '#4a90c2']]);
+  // Mountain reflection
+  if (!alt.has('lake-reflection')) {
+    ctx.fillStyle = 'rgba(93,132,166,0.45)';
+    poly(ctx, [[185, 318], [300, 408], [415, 318]], 'rgba(93,132,166,0.45)');
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    poly(ctx, [[272, 330], [300, 352], [328, 330]], 'rgba(255,255,255,0.4)');
+  }
+  waves(ctx, 31, 315, 465, 'rgba(255,255,255,0.3)', 6);
+  sparkles(ctx, 41, 30, 315, 930, 465, 34, 'rgba(255,255,255,0.45)', 2);
+  // Jumping fish
+  if (!alt.has('lake-fish')) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(380, 438, 20, 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#f39c12';
+    ctx.beginPath();
+    ctx.ellipse(380, 424, 13, 6, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    poly(ctx, [[368, 430], [358, 424], [368, 418]], '#e67e22');
+    circle(ctx, 386, 421, 2, '#263238');
+  }
+  // Duck
+  if (!alt.has('lake-duck')) {
+    ellipse(ctx, 520, 404, 17, 9, '#ffffff');
+    circle(ctx, 534, 396, 7, '#ffffff');
+    poly(ctx, [[540, 396], [549, 398], [540, 401]], '#f39c12');
+    circle(ctx, 536, 395, 1.8, '#263238');
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(520, 414, 24, 4, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // Rowboat
+  if (!alt.has('lake-boat')) {
+    poly(ctx, [[652, 392], [748, 392], [730, 412], [670, 412]], '#a0522d');
+    rect(ctx, 652, 386, 96, 7, '#7b3f1d');
+    line(ctx, 716, 388, 744, 362, '#7b3f1d', 4);
+    ellipse(ctx, 700, 418, 52, 5, 'rgba(255,255,255,0.35)');
+  }
+  // Lily pads
+  if (!alt.has('lake-lily')) {
+    ellipse(ctx, 748, 450, 14, 5, '#2e9e5b');
+    ellipse(ctx, 772, 456, 11, 4, '#27ae60');
+    circle(ctx, 756, 446, 4, '#f8a5c2');
+  }
+  // Shore grass
+  skyRect(ctx, 475, H, [[0, '#7ec850'], [1, '#4e9e3a']]);
+  sparkles(ctx, 53, 10, 490, 950, 595, 50, 'rgba(255,255,255,0.25)', 1.6);
+  // Tall pine (left)
+  if (!alt.has('lake-pine-tall')) {
+    pine(ctx, 80, 360, 130);
+  } else {
+    pine(ctx, 80, 360, 92);
+  }
+  // Pines (right)
+  pine(ctx, 832, 375, 96);
+  if (!alt.has('lake-pines')) pine(ctx, 888, 380, 78);
+  pine(ctx, 60, 470, 70);
+  pine(ctx, 920, 480, 66);
+  // Tent
+  const tentColor = alt.has('lake-tent') ? '#27ae60' : '#e67e22';
+  poly(ctx, [[98, 540], [202, 540], [150, 458]], tentColor);
+  poly(ctx, [[150, 458], [202, 540], [150, 540]], alt.has('lake-tent') ? '#1e8449' : '#ca6f1e');
+  poly(ctx, [[132, 540], [168, 540], [150, 498]], '#5d4037');
+  line(ctx, 150, 458, 150, 424, '#5d4037', 3);
+  if (!alt.has('lake-flag')) {
+    poly(ctx, [[150, 426], [172, 432], [150, 439]], '#e74c3c');
+  }
+  // Picnic blanket
+  ctx.save();
+  ctx.translate(420, 525);
+  ctx.rotate(-0.04);
+  if (!alt.has('lake-blanket')) {
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 6; c++) {
+        rect(ctx, -54 + c * 18, -22 + r * 12, 18, 12, (r + c) % 2 ? '#e74c3c' : '#fdfefe');
+      }
+    }
+  } else {
+    rect(ctx, -54, -22, 108, 48, '#e74c3c');
+  }
+  ctx.restore();
+  // Plates on the blanket
+  circle(ctx, 392, 518, 9, '#ffffff');
+  circle(ctx, 392, 518, 5, '#f5cba7');
+  circle(ctx, 448, 532, 9, '#ffffff');
+  circle(ctx, 448, 532, 5, '#a9dfbf');
+  // Basket
+  if (!alt.has('lake-basket')) {
+    rrect(ctx, 482, 524, 36, 28, 4, '#b07d4f');
+    ctx.strokeStyle = '#7b4b2a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(500, 526, 15, Math.PI, 0);
+    ctx.stroke();
+    rect(ctx, 482, 536, 36, 4, '#7b4b2a');
+  }
+  // Shore rock
+  if (!alt.has('lake-rock')) {
+    poly(ctx, [[596, 512], [608, 492], [634, 488], [646, 512]], '#90a4ae');
+    poly(ctx, [[608, 492], [634, 488], [640, 500], [614, 502]], '#b0bec5');
+  }
+  // Flower patch
+  if (!alt.has('lake-flowers')) {
+    const cols = ['#f8a5c2', '#f7d154', '#ffffff', '#c39bd3', '#f1948a'];
+    for (let i = 0; i < 7; i++) {
+      const x = 226 + i * 9;
+      const y = 556 + (i % 3) * 5;
+      line(ctx, x, y + 8, x, y, '#2e7d4f', 2);
+      circle(ctx, x, y - 2, 4, cols[i % cols.length]);
+      circle(ctx, x, y - 2, 1.6, '#f9e79f');
     }
   }
-  circle(ctx, 122, 92, 42, 'rgba(247, 183, 49, 0.3)');
-  circle(ctx, 122, 92, 31, '#f7b731');
-
-  cloud(ctx, 300, 70, 0.95, 'rgba(255, 255, 255, 0.95)');
-  if (!on(active, 'lake-cloud-east')) cloud(ctx, 705, 82, 1.05, 'rgba(255, 255, 255, 0.95)');
-  cloud(ctx, 880, 150, 0.7, 'rgba(255, 255, 255, 0.85)');
-
-  if (!on(active, 'lake-bird')) {
-    gull(ctx, 522, 122, 1.1, '#2f4b5e');
-    gull(ctx, 556, 108, 0.8, '#2f4b5e');
-  }
 }
 
-function drawMountain(ctx, active) {
-  // Side hills.
-  poly(ctx, [[0, 345], [0, 300], [120, 272], [230, 310], [300, 345]], '#7ba05b');
-  poly(ctx, [[960, 345], [960, 292], [840, 268], [720, 312], [640, 345]], '#7ba05b');
-  // Main peak.
-  poly(ctx, [[150, 345], [380, 118], [610, 345]], '#6b7f8e');
-  poly(ctx, [[380, 118], [610, 345], [470, 345]], '#5b6f7e');
-  // Snow cap: deep, or shrunk to the tip.
-  if (on(active, 'lake-snowcap')) {
-    poly(ctx, [[352, 152], [380, 118], [408, 152], [394, 144], [380, 156], [366, 144]], '#ffffff');
-  } else {
-    poly(ctx, [[322, 188], [380, 118], [438, 188], [414, 174], [396, 192], [380, 176], [362, 192], [346, 174]], '#ffffff');
-  }
-  // Rock shading strokes.
-  const rng = makeRng(5);
-  for (let i = 0; i < 14; i++) {
-    const x = 240 + rng() * 300;
-    const y = 210 + rng() * 110;
-    line(ctx, x, y, x + 14 + rng() * 22, y + 6 + rng() * 10, 'rgba(40, 55, 68, 0.35)', 2);
-  }
-}
-
-function drawLake(ctx, active) {
-  rect(ctx, 0, 345, 960, 255, vGradient(ctx, 345, 600, [
-    [0, '#7fc4de'], [0.35, '#4d9ec4'], [1, '#2f7ea8'],
-  ]));
-  // Mountain reflection: mirrored peak, shifted and paler when altered.
-  const shift = on(active, 'lake-reflection') ? 26 : 0;
-  const alpha = on(active, 'lake-reflection') ? 0.13 : 0.26;
-  poly(ctx, [[170 + shift, 348], [380 + shift, 492], [590 + shift, 348]], `rgba(70, 95, 112, ${alpha})`);
-  if (!on(active, 'lake-reflection')) {
-    poly(ctx, [[340, 348], [380, 398], [420, 348]], 'rgba(255, 255, 255, 0.35)');
-  }
-  // Cloud reflection.
-  if (!on(active, 'lake-cloud-reflection')) {
-    ellipse(ctx, 705, 392, 52, 12, 'rgba(255, 255, 255, 0.4)');
-    ellipse(ctx, 678, 400, 30, 8, 'rgba(255, 255, 255, 0.3)');
-    ellipse(ctx, 732, 400, 32, 8, 'rgba(255, 255, 255, 0.3)');
-  }
-  sparkles(ctx, makeRng(11), 30, 365, 930, 520, 46, 'rgba(235, 250, 255, 0.55)', 22);
-  // Shore grass strip.
-  rect(ctx, 0, 338, 960, 12, '#8fbf6f');
-  rect(ctx, 0, 338, 960, 4, '#a5d18a');
-}
-
-function drawTrees(ctx, active) {
-  pine(ctx, 46, 392, 88, '#6e452a', '#2e6b3e');
-  if (!on(active, 'lake-pine-west')) pine(ctx, 92, 398, 118, '#6e452a', '#35784a');
-  pine(ctx, 140, 390, 80, '#6e452a', '#2e6b3e');
-  pine(ctx, 838, 392, 92, '#6e452a', '#2e6b3e');
-  if (on(active, 'lake-pine-east')) pine(ctx, 882, 398, 112, '#6e452a', '#35784a');
-  pine(ctx, 928, 390, 78, '#6e452a', '#2e6b3e');
-}
-
-function drawBoat(ctx, active) {
-  ellipse(ctx, 252, 440, 66, 8, 'rgba(20, 60, 80, 0.3)');
-  poly(ctx, [[196, 418], [308, 418], [292, 438], [212, 438]], '#a0522d');
-  rect(ctx, 196, 413, 112, 7, '#7c3f21');
-  rect(ctx, 228, 424, 48, 5, '#c98d5f');
-  if (!on(active, 'lake-boat-oar')) {
-    line(ctx, 262, 412, 298, 434, '#d8b078', 5);
-    ellipse(ctx, 302, 436, 9, 4, '#d8b078', 0.6);
-  }
-  // Fishing rod resting on the stern.
-  line(ctx, 210, 414, 176, 384, '#5a3a22', 3);
-  curve(ctx, 176, 384, 172, 404, 178, 420, 'rgba(240, 240, 240, 0.8)', 1.5);
-}
-
-function duck(ctx, x, y, s) {
-  ellipse(ctx, x, y, 17 * s, 9 * s, '#fdfdfd');
-  circle(ctx, x + 14 * s, y - 8 * s, 7 * s, '#fdfdfd');
-  tri(ctx, x + 20 * s, y - 9 * s, x + 29 * s, y - 6 * s, x + 20 * s, y - 4 * s, '#f39c12');
-  circle(ctx, x + 16 * s, y - 10 * s, 1.5 * s, '#22384a');
-  tri(ctx, x - 16 * s, y - 2 * s, x - 26 * s, y - 8 * s, x - 15 * s, y + 3 * s, '#e8e8e8');
-  ellipse(ctx, x, y + 9 * s, 20 * s, 3.5 * s, 'rgba(255, 255, 255, 0.35)');
-}
-
-function drawWildlife(ctx, active) {
-  duck(ctx, 606, 452, 1);
-  duck(ctx, 648, 464, 0.8);
-  if (!on(active, 'lake-ducks')) duck(ctx, 584, 470, 0.65);
-
-  // Jumping fish with a splash arc.
-  if (on(active, 'lake-fish')) {
-    curve(ctx, 678, 512, 702, 478, 726, 512, 'rgba(255, 255, 255, 0.7)', 2);
-    ctx.save();
-    ctx.translate(702, 494);
-    ctx.rotate(-0.5);
-    ellipse(ctx, 0, 0, 16, 7, '#f39c12');
-    tri(ctx, -14, 0, -24, -7, -24, 7, '#e67e22');
-    circle(ctx, 9, -2, 2, '#22384a');
-    ctx.restore();
-    circle(ctx, 682, 512, 3, 'rgba(255, 255, 255, 0.8)');
-    circle(ctx, 724, 514, 2.5, 'rgba(255, 255, 255, 0.8)');
-  }
-
-  // Butterfly over the shore grass.
-  if (!on(active, 'lake-butterfly')) {
-    ellipse(ctx, 554, 296, 9, 6, '#8e44ad', -0.5);
-    ellipse(ctx, 570, 296, 9, 6, '#8e44ad', 0.5);
-    ellipse(ctx, 556, 306, 7, 5, '#a86bc4', 0.4);
-    ellipse(ctx, 568, 306, 7, 5, '#a86bc4', -0.4);
-    line(ctx, 562, 294, 562, 310, '#3a2a4a', 3);
-  }
-}
-
-function drawMeadow(ctx, active) {
-  // Foreground meadow.
-  poly(ctx, [[0, 600], [0, 528], [240, 508], [520, 518], [960, 500], [960, 600]], '#7fb85c');
-  poly(ctx, [[0, 600], [0, 560], [400, 540], [960, 548], [960, 600]], '#6da84e');
-
-  // Flower patch.
-  const flowerColor = on(active, 'lake-flowers') ? '#e74c3c' : '#f7d154';
-  const rng = makeRng(31);
-  for (let i = 0; i < 16; i++) {
-    const x = 104 + rng() * 100;
-    const y = 528 + rng() * 38;
-    circle(ctx, x, y, 4, flowerColor);
-    circle(ctx, x, y, 1.6, '#fff7d6');
-  }
-
-  // Picnic blanket with a checker pattern.
-  const blanket = on(active, 'lake-blanket') ? '#3d6db5' : '#c0392b';
-  poly(ctx, [[440, 512], [566, 512], [586, 556], [424, 556]], blanket);
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(440, 512);
-  ctx.lineTo(566, 512);
-  ctx.lineTo(586, 556);
-  ctx.lineTo(424, 556);
-  ctx.closePath();
-  ctx.clip();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-  for (let i = 0; i < 5; i++) ctx.fillRect(424 + i * 34, 510, 15, 50);
-  ctx.restore();
-  // Plates and a bottle on the blanket.
-  circle(ctx, 486, 532, 11, '#ffffff');
-  circle(ctx, 486, 532, 6, '#f7d154');
-  circle(ctx, 534, 540, 10, '#ffffff');
-  rect(ctx, 552, 518, 8, 22, '#2e7d52');
-
-  // Picnic basket.
-  if (!on(active, 'lake-basket')) {
-    roundRect(ctx, 414, 506, 36, 24, 4, '#b07a45');
-    rect(ctx, 414, 506, 36, 6, '#8a5a3b');
-    curve(ctx, 418, 506, 432, 490, 446, 506, '#8a5a3b', 4);
-    rect(ctx, 428, 512, 8, 10, '#6e452a');
-  }
-
-  // Tent.
-  const tent = on(active, 'lake-tent-color') ? '#3d6db5' : '#e67e22';
-  tri(ctx, 700, 512, 824, 512, 762, 432, tent);
-  tri(ctx, 742, 512, 782, 512, 762, 462, '#5a3a22');
-  line(ctx, 762, 432, 762, 512, 'rgba(0, 0, 0, 0.18)', 3);
-  if (!on(active, 'lake-tent-flag')) {
-    line(ctx, 762, 432, 762, 406, '#5a3a22', 3);
-    tri(ctx, 762, 406, 762, 420, 784, 413, '#c0392b');
-  }
-
-  // Campfire with logs and flames.
-  line(ctx, 822, 546, 854, 540, '#6e452a', 6);
-  line(ctx, 822, 540, 854, 546, '#5f3820', 6);
-  if (!on(active, 'lake-campfire')) {
-    tri(ctx, 828, 542, 848, 542, 838, 516, '#e67e22');
-    tri(ctx, 832, 542, 844, 542, 838, 526, '#f7d154');
-    circle(ctx, 838, 508, 6, 'rgba(200, 200, 200, 0.5)');
-    circle(ctx, 844, 496, 8, 'rgba(200, 200, 200, 0.35)');
-  }
-}
-
-export function draw(ctx, active) {
-  drawSky(ctx, active);
-  drawMountain(ctx, active);
-  drawLake(ctx, active);
-  drawTrees(ctx, active);
-  drawBoat(ctx, active);
-  drawWildlife(ctx, active);
-  drawMeadow(ctx, active);
-}
-
-export const scene = {
-  id: 'lake',
-  name: 'Lakeside Picnic',
-  width: 960,
-  height: 600,
-  differences,
-  draw,
-};
+export const scene = { key: 'lake', name: 'Lakeside Picnic', differences, draw };

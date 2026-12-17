@@ -1,50 +1,61 @@
 # Twin Harbors — Spot the Difference
 
-A canvas spot-the-difference game with three hand-drawn scenes, streak
-scoring and an Expert difficulty. Built for the make.fun competition
-[best-spot-the-difference-game-20261216-0400](https://make.fun/c/best-spot-the-difference-game-20261216-0400).
-
-![Competition](https://make.fun/badges/best-spot-the-difference-game-20261216-0400/competition.svg)
-![Entry](https://make.fun/badges/best-spot-the-difference-game-20261216-0400/entry.svg)
+Twin Harbors is a canvas spot-the-difference game with three procedurally drawn
+scenes, 55 differences in total, streak scoring, and four difficulties up to
+Expert. No image assets: every scene is painted with 2D canvas primitives.
 
 ## How to play
 
-Two pictures sit side by side: the original and an altered copy. Click a spot
-that differs — on either picture — to claim it. Found differences are circled
-in green on both panels. Find every difference dealt into the round to win.
+Compare the **Original** and **Altered** pictures and click a difference on
+either one. Found differences are ringed in red on both pictures. A miss shows
+a ripple and costs points. Find every dealt difference to win.
 
-- **Scenes** — Harbor at Dawn (21 differences), Night Market (16) and
-  Lakeside Picnic (18): 55 differences in total, all drawn procedurally with
-  canvas primitives, no image assets.
-- **Difficulties** — Easy deals 5 differences with 3 hints and generous hit
-  circles; Normal 8 with 2 hints; Hard 11 with 1 hint; Expert 14 with 1 hint
-  and tighter hit circles.
-- **Scoring** — 100 points per find. Finds chained within 6 seconds build a
-  streak bonus (+20, +40, +60 … capped at +100). A miss costs 25 points and
-  breaks the streak. The win screen reports score, time, best streak and
-  accuracy.
-- **Hints** — the Hint button rings one remaining difference for a few
-  seconds. Sound effects are WebAudio beeps with a persistent mute toggle.
+## Scenes
+
+- **Harbor at Dawn** — lighthouse, sailboat, fishing boat, buoys and a pier at
+  sunrise. 21 differences.
+- **Night Market** — lanterns, food stalls, a steaming cart and string lights.
+  16 differences.
+- **Lakeside Picnic** — snow-capped mountain, lake, tent and picnic blanket.
+  18 differences.
+
+## Difficulties and scoring
+
+| Difficulty | Differences dealt | Hints | Click radius |
+| --- | --- | --- | --- |
+| Easy | 5 | 3 | ×1.15 |
+| Normal | 8 | 2 | ×1.0 |
+| Hard | 11 | 1 | ×0.9 |
+| Expert | 14 | 1 | ×0.8 |
+
+- Each find scores **100 points**.
+- Finds chained within 6 seconds build a **streak**: +20, +40, +60 … up to
+  +100 bonus per find.
+- A miss costs **25 points** (score floor 0) and resets the streak.
+- The win screen shows time, final score, best streak and accuracy.
+- Sound effects use WebAudio; the mute toggle is remembered.
 
 ## Run locally
 
 ```sh
-node serve.ts          # serves game/ at http://localhost:4173/
-node main.ts           # builds the make.fun dossier into $MAKEFUN_OUTPUT_DIR
+node serve.ts        # serves game/ at http://localhost:8137/
 ```
 
-No dependencies and no build step: the game is plain ES modules loaded by
-`game/index.html`, and the dossier builder runs on Node 22+.
+Then open the URL in a browser. The game is fully static and works offline;
+you can also open `game/index.html` through any static file server.
 
-## Layout
+## Build the entry dossier
 
-- `game/index.html`, `game/style.css` — page and styling
-- `game/src/main.js` — page wiring, render loop, HUD
-- `game/src/game.js` — pure round engine (dealing, scoring, streaks, hints)
-- `game/src/scene-harbor.js`, `scene-market.js`, `scene-lake.js` — scenes and
-  their difference pools
-- `game/src/draw.js` — shared canvas primitives
-- `game/src/audio.js` — WebAudio sound effects
-- `game/src/shots.js` — deterministic screenshot staging (`?shot=lake|play|market|end`)
-- `main.ts` — dossier builder using `vendor/makefun-game.ts`
-- `serve.ts` — tiny static server for local play
+```sh
+MAKEFUN_OUTPUT_DIR=/tmp/spotout node main.ts
+```
+
+This copies `game/` and `screenshots/` into the output directory and writes
+`dossier.json` using the vendored make.fun game library.
+
+## Competition
+
+Entered in the make.fun spot-the-difference bounty:
+https://make.fun/c/best-spot-the-difference-game-20261216-0400
+
+make.fun home: https://make.fun/
